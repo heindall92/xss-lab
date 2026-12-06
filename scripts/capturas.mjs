@@ -1,11 +1,15 @@
-// XSS Lab · capturas de QA (claro, oscuro y móvil). Uso: npm run build && node scripts/capturas.mjs [carpeta]
+// XSS Lab · capturas de QA (claro, oscuro y móvil). Uso: npm run build && npm run capturas [-- carpeta]
 import { mkdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { serve, launch, open, go } from '../tests/_browser.mjs';
-const OUT = process.argv[2] || '/workspace/xss-lab-qa';
+// Por defecto escribe en docs/img/readme, que es lo que enlaza el README.
+const OUT = process.argv[2] || fileURLToPath(new URL('../docs/img/readme', import.meta.url));
 mkdirSync(OUT, { recursive: true });
 const { srv, url } = await serve(); const browser = await launch();
 const shots = [];
-async function shoot(page, name) { const f = `${OUT}/${name}.png`; await page.screenshot({ path: f }); shots.push(f); }
+// Los avisos (toasts) se ocultan solo durante la captura: tapan contenido y no son el objeto de la imagen.
+const toasts = (page, v) => page.evaluate(v => { const t = document.getElementById('toasts'); if (t) t.style.visibility = v; }, v);
+async function shoot(page, name) { const f = `${OUT}/${name}.png`; await toasts(page, 'hidden'); await page.screenshot({ path: f }); await toasts(page, ''); shots.push(f); }
 async function solveOne(page, hash, payload, variant = 'u') {
   await go(page, hash); await page.click(`[data-act="variant"][data-v="${variant}"]`);
   await page.fill('#payload', payload); await page.click('[data-act="run-ch"]');
@@ -19,6 +23,7 @@ for (const theme of ['dark', 'light']) {
   await go(page, '#/'); await shoot(page, `${theme}-resumen`);
   await go(page, '#/s/s05'); await shoot(page, `${theme}-sesion`);
   await solveOne(page, '#/s/s02/c/s02-valor', '" onfocus=alert(1) x="', 'r'); await shoot(page, `${theme}-reto`);
+  await page.click('[data-act="out-tab"][data-v="src"]'); await page.waitForSelector('#src-view:not([hidden])'); await page.waitForTimeout(250); await shoot(page, `${theme}-respuesta`);
   await go(page, '#/a/a01'); await shoot(page, `${theme}-auditoria`);
   await go(page, '#/contextos'); await shoot(page, `${theme}-contextos`);
   await go(page, '#/recursos'); await shoot(page, `${theme}-recursos`);

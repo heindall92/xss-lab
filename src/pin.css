@@ -82,11 +82,12 @@ body.dragging-files .dz:not(.ink){background:var(--accent-weak);color:var(--acce
 .task-bar i{display:block;height:100%;background:currentColor;transform-origin:0 50%;transition:transform .5s var(--ease-spring)}
 .task-tree{list-style:none;margin:0 0 0 10px;padding:0 0 0 14px;position:relative}
 .task-tree li{position:relative}
-.task-tree li::before{content:"";position:absolute;left:-14px;top:0;height:22px;width:12px;border-bottom-left-radius:8px;box-shadow:inset 1.5px -1.5px 0 color-mix(in srgb,var(--text) 18%,transparent)}
-.task-tree li:not(:last-child)::after{content:"";position:absolute;left:-14px;top:20px;bottom:0;width:1.5px;background:color-mix(in srgb,var(--text) 18%,transparent)}
-.tsub.check{background:none;padding:6px 8px;align-items:center;position:relative;border-radius:10px;transition:background-color .15s ease}
+/* el codo apunta al centro del anillo (6px de padding + 10px de radio), también en pasos de varias líneas */
+.task-tree li::before{content:"";position:absolute;left:-14px;top:0;height:16px;width:12px;border-bottom-left-radius:8px;box-shadow:inset 1.5px -1.5px 0 color-mix(in srgb,var(--text) 18%,transparent)}
+.task-tree li:not(:last-child)::after{content:"";position:absolute;left:-14px;top:8px;bottom:-2px;width:1.5px;background:color-mix(in srgb,var(--text) 18%,transparent)}
+.tsub.check{background:none;padding:6px 8px;align-items:flex-start;position:relative;border-radius:10px;transition:background-color .15s ease}
 @media (hover:hover) and (pointer:fine){.tsub.check:hover{background:color-mix(in srgb,var(--text) 5%,transparent)}}
-.tsub input{position:absolute;opacity:0;width:20px;height:20px;margin:0;left:8px}
+.tsub input{position:absolute;opacity:0;width:20px;height:20px;margin:0;left:8px;top:6px}
 .tring{width:20px;height:20px;flex:0 0 auto}
 .tr-bg{fill:none;stroke:color-mix(in srgb,var(--text) 25%,transparent);stroke-width:1.6}
 .tr-fill{fill:var(--accent-deep);fill-opacity:0;stroke:var(--accent-deep);stroke-width:1.8;stroke-dasharray:1;stroke-dashoffset:1;transform:rotate(-90deg);transform-origin:50% 50%;transition:stroke-dashoffset .45s var(--ease-out),fill-opacity .2s ease .3s}

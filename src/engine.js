@@ -71,7 +71,7 @@ addEventListener("load",function(){setTimeout(bot,60)});
 
 /* Estilo de las webs de laboratorio (dentro de la caja; no afecta a la app). */
 const SITE_CSS = `*{box-sizing:border-box}body{margin:0;font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;color:#14181d;background:#f6f7f9}
-.bar{display:flex;align-items:center;gap:10px;padding:12px 18px;background:#14181d;color:#fff;font-weight:650}.bar i{font-style:normal;opacity:.75;font-weight:400;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar{display:flex;align-items:center;gap:10px;padding:12px 18px;background:#14181d;color:#fff;font-weight:650;white-space:nowrap;min-width:0}.bar i{min-width:0;font-style:normal;opacity:.75;font-weight:400;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 main{max-width:680px;margin:0 auto;padding:18px}h1{font-size:20px;margin:6px 0 10px}h2{font-size:17px;margin:4px 0 8px}
 .box{background:#fff;border-radius:12px;padding:14px 16px;margin:10px 0;box-shadow:0 1px 2px rgba(0,0,0,.06),0 6px 16px rgba(0,0,0,.05)}ul.box{padding-left:34px}
 input,textarea{font:inherit;padding:8px 10px;border-radius:8px;border:0;background:#eef1f4;width:100%}button{font:inherit;padding:8px 12px;border-radius:8px;border:0;background:#1643bf;color:#fff}

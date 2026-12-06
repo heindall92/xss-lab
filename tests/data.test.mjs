@@ -46,3 +46,17 @@ test('recursos del curso presentes y en https', () => {
   for (const r of Object.values(RES)) assert.match(r.u, /^https:\/\//);
   for (const c of CONTEXTS) { bil(c.n, c.id); bil(c.br, c.id); bil(c.fx, c.id); }
 });
+
+test('enlaces WSTG fijados a una versión que existe (no a «latest», que redirige a la portada)', () => {
+  for (const [k, w] of Object.entries(WSTG_T)) {
+    assert.doesNotMatch(w.u, /\/latest\//, `WSTG-${k} apunta a «latest»`);
+    assert.match(w.u, /^https:\/\/(wstg\.owasp\.org\/v4\.2\/|github\.com\/OWASP\/wstg\/blob\/[0-9a-f]{40}\/)/, `WSTG-${k}: ${w.u}`);
+  }
+  assert.ok(WSTG_T['CLNT-11'], 'mensajería web (postMessage)');
+});
+
+test('postMessage: el reto s05-mensaje existe y su referencia de root usa el truco del tabulador', () => {
+  const c = ALL.find(x => x.id === 's05-mensaje');
+  assert.ok(c); assert.equal(c.wstg, 'CLNT-11');
+  assert.match(c.ref.r, /java\\tscript:/);
+});
