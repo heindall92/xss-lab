@@ -110,6 +110,7 @@ function viewHome() {
       <div class="cta">${nx ? `<a class="btn" href="#/s/${nx.id}">${ic("play", "sm")}${sStat(nx).st === "doing" ? tx("Continuar", "Continue") : tx("Empezar", "Start")}: ${sNum(nx)}</a>` : `<a class="btn" href="#/auditoria">${ic("crosshair", "sm")}${tx("Ir a Auditoría", "Go to Audit")}</a>`}
       <a class="btn btn-ghost" href="#/contextos">${ic("braces", "sm")}${tx("Chuleta de contextos", "Contexts cheat sheet")}</a></div>
     </div>
+    <div class="hero-art" aria-hidden="true"></div>
   </section>
   <div class="split" data-sty="margin-top:18px">
     <div class="stack">

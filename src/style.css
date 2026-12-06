@@ -386,12 +386,19 @@ main:focus, main:focus-visible { outline: none; }
 .stat b.tm { font-size: 1.2rem; line-height: 1.45; }
 
 /* ---------- XSS Lab: hero, retos, caja de arena ---------- */
-.hero-banner { position: relative; overflow: hidden; min-height: 200px; background:
-  linear-gradient(105deg, var(--surface) 0%, var(--surface) 42%, transparent 70%),
-  url(__HERO_WEBP__) right center / cover no-repeat, #001432; }
-.hero-banner .hero-copy { position: relative; z-index: 1; max-width: 36rem; padding: 8px 4px 4px; display: grid; gap: 10px; justify-items: start; }
+.hero-banner { display: grid; grid-template-columns: minmax(17rem, 1.1fr) minmax(16rem, 0.9fr); align-items: stretch; gap: 0; padding: 0; overflow: hidden; background: var(--surface); }
+.hero-banner .hero-copy { position: relative; z-index: 1; max-width: 36rem; padding: 24px 16px 24px 24px; display: grid; gap: 10px; justify-items: start; align-content: center; }
 .hero-banner h2 { font-size: clamp(1.8rem, 1.2rem + 2vw, 2.6rem); letter-spacing: -0.035em; font-weight: 750; }
 .hero-banner .cta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.hero-art { position: relative; min-height: 320px; background: url(__HERO_WEBP__) 58% 48% / auto 118% no-repeat, #001432; box-shadow: inset 0 0 56px rgb(40 130 255 / .2); }
+.hero-art::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 75% 70% at 55% 48%, rgb(90 170 255 / .22), transparent 68%); mix-blend-mode: screen; }
+.hero-art::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 48px; z-index: 1; pointer-events: none; background: linear-gradient(90deg, var(--surface), transparent); }
+@media (max-width: 760px) {
+  .hero-banner { grid-template-columns: 1fr; }
+  .hero-banner .hero-copy { padding: 20px 20px 8px; }
+  .hero-art { min-height: 0; aspect-ratio: 16 / 11; background-size: contain; background-position: center; }
+  .hero-art::before { inset: 0 0 auto; width: auto; height: 20px; background: linear-gradient(180deg, var(--surface), transparent); }
+}
 .lab-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(280px, 0.9fr); gap: 16px; align-items: start; }
 @media (max-width: 960px) { .lab-grid { grid-template-columns: 1fr; } }
 .payload { font-family: var(--font-mono); font-size: .85rem; min-height: 72px; }
