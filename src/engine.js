@@ -62,7 +62,7 @@ document.addEventListener("securitypolicyviolation",function(e){send("csp",{dir:
 document.addEventListener("click",function(e){var a=e.target&&e.target.closest&&e.target.closest("a[href]");if(!a)return;e.preventDefault();if(a.protocol==="javascript:"){var c;try{c=decodeURIComponent(a.href.slice(11))}catch(x){c=a.href.slice(11)}try{(0,eval)(c)}catch(x){setTimeout(function(){throw x})}}},true);
 function bot(){var els=[].slice.call(document.querySelectorAll("body *"));
 if(V.hover)els.forEach(function(el){["pointerover","pointerenter","mouseover","mouseenter"].forEach(function(t){try{el.dispatchEvent(new MouseEvent(t,{bubbles:!/enter/.test(t),cancelable:true}))}catch(e){}})});
-if(V.focus)els.forEach(function(el){if(el.tabIndex>=0||el.hasAttribute("tabindex")){try{el.focus();if(!document.hasFocus()){el.dispatchEvent(new FocusEvent("focus"));el.dispatchEvent(new FocusEvent("focusin",{bubbles:true}))}}catch(e){}}});
+if(V.focus)els.forEach(function(el){if(el.tabIndex>=0||el.hasAttribute("tabindex")){try{el.dispatchEvent(new FocusEvent("focus"));el.dispatchEvent(new FocusEvent("focusin",{bubbles:true}))}catch(e){}}});
 if(V.click)els.forEach(function(el){if(el.matches("a[href],button,[data-victima]")){try{el.click()}catch(e){}}});
 setTimeout(function(){send("bot",{})},450)}
 addEventListener("load",function(){setTimeout(bot,60)});

@@ -37,7 +37,7 @@ export async function open(browser, base, { width = 1440, height = 900, theme = 
   const errors = [];
   // Solo cuentan los errores de la APP. Los de la caja de arena (sandbox.html) son parte de los retos.
   // pageerror también recoge los errores de la caja de arena (son parte de los retos): los de la app se leen de __appErrors.
-  page.on('console', m => { if (m.type() !== 'error') return; const loc = m.location()?.url || ''; if (/sandbox\.html/.test(loc) || (!loc && /'unsafe-eval' data:|trusted-types|Trusted Type/.test(m.text()))) return; /* CSP de la caja de arena */ errors.push('console: ' + m.text() + ' @ ' + loc); });
+  page.on('console', m => { if (m.type() !== 'error') return; const loc = m.location()?.url || ''; if (/\/sandbox(\.html)?([?#]|$)/.test(loc) || (!loc && /'unsafe-eval' data:|trusted-types|Trusted Type/.test(m.text()))) return; /* CSP de la caja de arena */ errors.push('console: ' + m.text() + ' @ ' + loc); });
   await page.goto(base);
   await page.waitForSelector('#main h1');
   const appErrors = async () => [...errors, ...(await page.evaluate(() => window.__appErrors || []))];
