@@ -75,7 +75,7 @@ La única prueba de éxito es que la página llame a `alert()`, `print()`, `conf
   </tbody>
   <tfoot>
     <tr>
-      <td colspan="2"><code>version: 1.1.0&nbsp;&nbsp;·&nbsp;&nbsp;WSTG: v4.2&nbsp;&nbsp;·&nbsp;&nbsp;licencia: propietaria</code></td>
+      <td colspan="2"><code>version: 1.2.0&nbsp;&nbsp;·&nbsp;&nbsp;WSTG: v4.2&nbsp;&nbsp;·&nbsp;&nbsp;licencia: propietaria</code></td>
     </tr>
   </tfoot>
 </table>
@@ -109,7 +109,8 @@ La única prueba de éxito es que la página llame a `alert()`, `print()`, `conf
 3. **Lanza un payload.** Escríbelo en el campo y pulsa **Lanzar** (o <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>Enter</kbd>). La página ficticia se pinta en la caja de arena y la consola de la caja te dice qué ha pasado: error de sintaxis, CSP que bloquea o ejecución.
 4. **Captura las dos flags.** Usuario y root son dos variantes de la misma página; la de root trae el filtro reforzado. Puedes ir directo a root, pero empezar por usuario te da el contexto. Si te atascas, abre las pistas de una en una.
 5. **Aprende la defensa.** Al resolver (o con «Ver solución») aparece por qué funciona, cómo se arregla y la prueba WSTG que lo cubre.
-6. **Planifica y guarda.** Marca en el calendario qué sesión o auditoría toca cada día, tacha los pasos de la metodología de cada auditoría y exporta el progreso a JSON desde Ajustes para llevarlo a otro navegador.
+6. **Crea tu perfil.** Pulsa la tarjeta de la barra lateral (o tu avatar en móvil) y pon tu nombre, tu tipo de perfil, tu rol y el color de tu avatar, como en el resto de tools del ecosistema. Verás tu actividad, tus insignias por sesión y auditoría y tu rango.
+7. **Planifica y guarda.** Marca en el calendario qué sesión o auditoría toca cada día, tacha los pasos de la metodología de cada auditoría y exporta el progreso a JSON desde Ajustes para llevarlo a otro navegador.
 
 Atajos: <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>K</kbd> abre el buscador, <kbd>?</kbd> la ayuda, <kbd>Shift</kbd> + <kbd>T</kbd> cambia el tema y <kbd>Esc</kbd> cierra lo que esté abierto.
 
@@ -154,6 +155,8 @@ Tres páginas en caja negra con varios parámetros. Sigues el método de la WSTG
 | **Recursos** | `#/recursos` | Enlaces oficiales filtrables por tipo, con el número de enlaces en cada pestaña |
 | **Mapa WSTG** | `#/wstg` | Las pruebas WSTG que cubre el laboratorio y en qué retos se practican |
 | **Ajustes** | `#/ajustes` | Tema, color de acento, idioma, exportar, importar y borrar |
+| **Perfil** | `#/perfil` | Tu nombre, tipo de perfil, rol y color de avatar; XP, flags, actividad de las últimas 15 semanas e insignias |
+| **Acerca de** | `#/acerca` | Autor, ecosistema de laboratorios y herramientas, privacidad, licencias y avisos |
 
 ## <img src="docs/assets/icons/image.svg" width="20" height="20" valign="middle"/> Capturas
 
@@ -167,6 +170,7 @@ Tres páginas en caja negra con varios parámetros. Sigues el método de la WSTG
 | Contextos | <img src="docs/img/readme/dark-contextos.png" width="400" alt="Chuleta de contextos en tema oscuro"/> | <img src="docs/img/readme/light-contextos.png" width="400" alt="Chuleta de contextos en tema claro"/> |
 | Recursos | <img src="docs/img/readme/dark-recursos.png" width="400" alt="Recursos en tema oscuro"/> | <img src="docs/img/readme/light-recursos.png" width="400" alt="Recursos en tema claro"/> |
 | Ajustes | <img src="docs/img/readme/dark-ajustes.png" width="400" alt="Ajustes en tema oscuro"/> | <img src="docs/img/readme/light-ajustes.png" width="400" alt="Ajustes en tema claro"/> |
+| Perfil | <img src="docs/img/readme/dark-perfil.png" width="400" alt="Perfil en tema oscuro"/> | <img src="docs/img/readme/light-perfil.png" width="400" alt="Perfil en tema claro"/> |
 | Ayuda | <img src="docs/img/readme/dark-ayuda.png" width="400" alt="Ayuda y atajos en tema oscuro"/> | <img src="docs/img/readme/light-ayuda.png" width="400" alt="Ayuda y atajos en tema claro"/> |
 
 **Móvil**
@@ -175,6 +179,7 @@ Tres páginas en caja negra con varios parámetros. Sigues el método de la WSTG
   <img src="docs/img/readme/movil-resumen.png" width="200" alt="Resumen en móvil"/>
   <img src="docs/img/readme/movil-reto.png" width="200" alt="Reto en móvil"/>
   <img src="docs/img/readme/movil-reto-caja.png" width="200" alt="Respuesta HTML, consola y flags en móvil"/>
+  <img src="docs/img/readme/movil-perfil.png" width="200" alt="Perfil en móvil"/>
 </p>
 
 **Interfaz en inglés**
@@ -221,7 +226,7 @@ flowchart LR
 - **Motor de retos.** Cada reto construye su página ficticia con el payload y un filtro (`html`, `stripScript`, `blockEvents`, `noParens`…). La app la manda por `postMessage` a `sandbox.html`, que la escribe con `document.write` dentro de un iframe `sandbox="allow-scripts"` sin `allow-same-origin`: el código inyectado tiene un origen opaco y no ve ni la app ni su almacenamiento.
 - **Detección.** Un gancho envuelve `alert`, `print`, `confirm` y `prompt` y añade `solved()`. Un «bot» pasa el ratón, enfoca y pulsa cada elemento para disparar eventos como `onmouseover` u `onfocus`. La flag se deriva del reto y la variante.
 - **Diseño**: barra lateral, sombras suaves sin bordes, contraste de 7:1 o más, tema claro y oscuro, 7 colores de acento (azul eléctrico por defecto), español e inglés, iconos Lucide y componentes de Pin UI (interruptor de tema, buscador, pestañas líquidas, tarjeta de tareas, calendario). Los avisos se apilan (como mucho 3), se pausan al pasar el ratón y se descartan deslizando. Respeta `prefers-reduced-motion`. Las decisiones, con las heurísticas de Nielsen que resuelve cada una, están en [docs/DISENO.md](docs/DISENO.md).
-- **Estado**: flags, XP, pistas abiertas, notas, plan del calendario, pasos de auditoría y borradores de payload en `localStorage`. Al cargar o importar, todo se valida contra los retos que existen (ids, índices de paso, tipos), con exportar, importar y borrado confirmado.
+- **Estado**: flags, XP, pistas abiertas, perfil, notas, plan del calendario, pasos de auditoría y borradores de payload en `localStorage`. Al cargar o importar, todo se valida contra los retos que existen (ids, índices de paso, tipos), con exportar, importar y borrado confirmado.
 
 ## <img src="docs/assets/icons/flask-conical.svg" width="20" height="20" valign="middle"/> Calidad
 
@@ -259,6 +264,7 @@ xss-lab/
 │   ├── app.js                    Vistas, componentes y eventos
 │   ├── state.js · core.js        Progreso, XP, rangos y utilidades
 │   ├── about.js                  Acerca de y privacidad
+│   ├── profile.js                Perfil local: avatar, actividad e insignias
 │   ├── style.css                 Tokens, temas, acentos, barra lateral y móvil
 │   └── pin.css                   Componentes de Pin UI
 ├── 📦 vendor/                    Iconos Lucide (ISC) y tipografías Geist (OFL)

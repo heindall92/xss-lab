@@ -76,7 +76,17 @@ Pin UI (Rachit Thakur, MIT) se reimplementó sin dependencias en `src/pin.css`, 
 - Los pasos de la tarea son `checkbox` nativos con un anillo SVG decorativo (`aria-hidden`) y foco visible.
 - Los colores de resaltado (rojo y verde) siempre van con texto («tal cual» o «codificada»): la información no depende solo del color.
 
-## 7. Cómo verificarlo
+## 7. Perfil (v1.2)
+
+Copia el patrón de Megalodon para que todas las tools del ecosistema se usen igual (Nielsen #4, consistencia entre productos):
+
+- **Tarjeta de cuenta abajo en la barra lateral** con avatar, nombre, XP, rango y rol. Antes mostraba al autor; ahora muestra a quien estudia (Nielsen #2: hablar el idioma del usuario y no el del sistema).
+- **Sin cuenta y sin servidor**: el perfil vive en el mismo estado que el progreso, viaja en la copia exportada y «Borrar progreso» lo respeta. Vaciarlo pide confirmación y no toca el progreso (Nielsen #3 y #5).
+- **Guardado inmediato con confirmación visible** («Guardado en este navegador», `aria-live`), sin botón de guardar (Nielsen #1).
+- **Móvil**: el avatar ocupa en la barra superior el sitio de «Acerca de» (≤ 480 px), y por debajo de 360 px los botones bajan a 32 px, por encima del mínimo de 24 px de WCAG 2.2. El perfil enlaza a Ajustes y Acerca de, que así siguen a un toque.
+- **Seguridad**: el nombre lo escribe la persona y se pinta siempre con `esc()`. Un test mete `<img onerror>` como nombre y comprueba que no se crea ningún elemento ni se ejecuta nada.
+
+## 8. Cómo verificarlo
 
 ```bash
 npm run build && npm test          # contenido, estado y garantías de seguridad

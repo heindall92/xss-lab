@@ -1,5 +1,22 @@
 # Cambios
 
+## 1.2.0 · 2026-12-06
+
+Perfil como en el resto del ecosistema (Megalodon, Risk Manager…).
+
+### Nuevo
+- **Perfil local** (`#/perfil`): nombre, tipo de perfil, rol (con «otro» libre) y color de avatar. Muestra XP, flags, días con actividad, un mapa de actividad de 15 semanas e insignias por sesión y auditoría completadas. Se guarda solo en este navegador, viaja en la copia exportada y se valida al importar (texto sin caracteres de control, longitudes máximas, listas cerradas).
+- **Tarjeta de cuenta** en la barra lateral, con tu avatar, tu nombre, tu XP, tu rango y tu rol. Enlaza al perfil. En móvil, tu avatar va en la barra superior.
+- Desde el perfil se llega a Ajustes y a Acerca de, que en móviles estrechos no caben en la barra.
+
+### Corregido
+- La barra lateral mostraba al autor («Yoandy Ramírez · Huelva») como si fuera quien estudia.
+- «Borrar progreso» conserva el perfil, igual que en Megalodon.
+
+### Pruebas
+- `state.test`: saneado del perfil y su paso por importar.
+- `ui.test`: editar, persistir, escapar un nombre con HTML, sobrevivir a «Borrar progreso», vaciar y el acceso móvil a 320 px.
+
 ## 1.1.0 · 2026-12-06
 
 Pulido de diseño y de contenido. El razonamiento de cada decisión, con las heurísticas de Nielsen que resuelve, está en [docs/DISENO.md](docs/DISENO.md).

@@ -176,3 +176,51 @@ test('Respuesta HTML pinta el payload como texto en la app: nunca se ejecuta fue
   assert.deepEqual(await appErrors(), []);
   await ctx.close();
 });
+
+test('perfil: se edita, se guarda, se ve en la barra lateral y un nombre con HTML se pinta como texto', async () => {
+  const { ctx, page, appErrors } = await open(browser, base);
+  await go(page, '#/');
+  assert.match(await page.textContent('[data-acct]'), /Crea tu perfil/);
+  assert.doesNotMatch(await page.textContent('.side'), /Yoandy/, 'la barra lateral ya no muestra al autor como si fuera quien estudia');
+  await page.click('[data-acct]');
+  await page.waitForSelector('#pf-name');
+  await page.fill('#pf-name', 'Ana <img src=x onerror=window.__pwn=1> Ruiz');
+  await page.click('.pchip:has(input[value="pro"])');
+  assert.equal(await page.isVisible('#pf-other'), false, '«¿Cuál es tu rol?» solo aparece con el rol «otro»');
+  await page.selectOption('#pf-role', 'other');
+  assert.equal(await page.isVisible('#pf-other'), true, 'el rol «otro» pide cuál');
+  await page.fill('#pf-other', 'Red team');
+  await page.click('.pf-sw:has(input[value="coral"])');
+  assert.match(await page.textContent('[data-pf-saved]'), /Guardado/);
+  const acct = await page.$eval('[data-acct]', a => ({ t: a.textContent.replace(/\s+/g, ' '), av: a.querySelector('.av').className, ini: a.querySelector('.av').textContent }));
+  assert.match(acct.t, /Ana <img src=x onerror=window.__pwn=1> Ruiz/);
+  assert.match(acct.t, /Red team · Profesional/);
+  assert.match(acct.av, /av-coral/);
+  assert.equal(acct.ini, 'A<');
+  assert.equal(await page.evaluate(() => window.__pwn), undefined);
+  assert.equal(await page.$('.side img, [data-pf-card] img'), null, 'el nombre no crea elementos');
+  // persiste al recargar y sobrevive a «Borrar progreso»
+  await page.reload(); await go(page, '#/perfil');
+  assert.equal(await page.inputValue('#pf-name'), 'Ana <img src=x onerror=window.__pwn=1> Ruiz');
+  await go(page, '#/ajustes'); await page.click('[data-act="reset"]');
+  await page.fill('#cTyped', 'BORRAR'); await page.click('#cOk');
+  assert.match(await page.textContent('[data-acct]'), /Ana/);
+  // vaciar perfil
+  await go(page, '#/perfil'); await page.click('[data-act="pf-clear"]'); await page.click('#cOk');
+  assert.match(await page.textContent('[data-acct]'), /Crea tu perfil/);
+  assert.deepEqual(await appErrors(), []);
+  await ctx.close();
+});
+
+test('perfil en móvil: el avatar de la barra superior abre el perfil, y desde ahí se llega a Ajustes y Acerca de', async () => {
+  const { ctx, page } = await open(browser, base, { width: 320, height: 700 });
+  await go(page, '#/');
+  await page.click('[data-macct]');
+  await page.waitForSelector('#pf-name');
+  assert.equal(await page.$eval('[data-macct]', a => a.getAttribute('aria-current')), 'page');
+  assert.ok(await page.isVisible('.pf-links a[href="#/ajustes"]'));
+  assert.ok(await page.isVisible('.pf-links a[href="#/acerca"]'));
+  const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  assert.ok(over <= 1, `el perfil desborda ${over}px a 320px`);
+  await ctx.close();
+});

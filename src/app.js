@@ -44,6 +44,7 @@ const PAGES = [
   { id: "wstg", hash: "#/wstg", icon: "shield-check", label: () => tx("Mapa WSTG", "WSTG map") },
   { id: "settings", hash: "#/ajustes", icon: "settings", label: () => tx("Ajustes", "Settings") },
   { id: "about", hash: "#/acerca", icon: "info", label: () => tx("Acerca de", "About"), tab: false },
+  { id: "profile", hash: "#/perfil", icon: "user-round", label: () => tx("Perfil", "Profile"), tab: false },
 ];
 
 function route() {
@@ -56,7 +57,7 @@ function route() {
     if (c === "c" && d && chById(d)) return { name: "challenge", sid: b, cid: d, audit: true };
     return { name: "audit", id: b };
   }
-  return { name: { sesiones: "sessions", auditoria: "audits", contextos: "contexts", recursos: "res", wstg: "wstg", ajustes: "settings", acerca: "about" }[a] || "home" };
+  return { name: { sesiones: "sessions", auditoria: "audits", contextos: "contexts", recursos: "res", wstg: "wstg", ajustes: "settings", acerca: "about", perfil: "profile" }[a] || "home" };
 }
 let NAV_OPTS = {}, firstRender = true;
 function go(hash, opts = {}) { NAV_OPTS = opts; const cur = location.hash || "#/"; if (cur === hash) render(); else location.hash = hash; }
@@ -488,7 +489,7 @@ function shellHtml() {
       <a class="brand" href="#/"><span class="logo">${ic("bug")}</span><span><b>XSS Lab</b><small>${tx("Estudio · eWPT", "Study · eWPT")}</small></span></a>
       <nav class="nav" id="nav" aria-label="${tx("Secciones", "Sections")}"></nav>
       <div class="side-foot">
-        <div class="xp-pill"><span class="av" aria-hidden="true">YR</span><span class="xp-t"><span class="xp-l"><b class="num">${t.xp} XP</b><span class="faint small xp-lv">${esc(T(t.lvl.name))}</span></span>${meter(t.lvl.pct, tx("Progreso hasta el siguiente rango", "Progress to the next rank"))}<span class="faint small xp-me">Yoandy Ramírez · Huelva</span></span></div>
+        ${acctHtml()}
       </div>
     </div></aside>
     <div class="col">
@@ -502,6 +503,7 @@ function shellHtml() {
           ${themeBtnHtml()}
           <button type="button" class="iconbtn" data-act="help" aria-label="${tx("Ayuda y atajos", "Help and shortcuts")}" title="${tx("Ayuda y atajos (?)", "Help and shortcuts (?)")}" aria-keyshortcuts="Shift+Slash">${ic("circle-help")}</button>
           <a class="iconbtn opt" href="#/ajustes" aria-label="${tx("Ajustes", "Settings")}" title="${tx("Ajustes", "Settings")}">${ic("settings")}</a>
+          ${macctHtml()}
           <a class="iconbtn" href="#/acerca" data-about-btn aria-label="${tx("Acerca de", "About")}" title="${tx("Acerca de", "About")}">${ic("info")}</a>
         </div></div></header>
       <main id="main" tabindex="-1"></main>
@@ -515,7 +517,7 @@ function refreshShell() {
   $("#nav").innerHTML = navHtml(); $("#crumbs").innerHTML = crumbs();
   const ab = $("[data-about-btn]"); if (r.name === "about") ab.setAttribute("aria-current", "page"); else ab.removeAttribute("aria-current");
   $("#tabbar").innerHTML = PAGES.filter(p => p.tab !== false).slice(0, 5).map(p => `<a href="${p.hash}" ${r.name === p.id || (p.id === "sessions" && (r.name === "session" || (r.name === "challenge" && !r.audit))) || (p.id === "audits" && (r.name === "audit" || r.audit)) ? 'aria-current="page"' : ""}>${ic(p.icon)}<span>${p.label()}</span></a>`).join("");
-  const t = totals(), xp = $(".xp-pill"); if (xp) { xp.querySelector("b.num").textContent = `${t.xp} XP`; xp.querySelector(".xp-lv").textContent = T(t.lvl.name); const m = xp.querySelector(".meter"); if (m) { m.setAttribute("aria-valuenow", String(Math.round(t.lvl.pct * 100))); m.querySelector("i").style.setProperty("--p", t.lvl.pct.toFixed(3)); } }
+  refreshAcct();
   setSave();
 }
 function render({ keepScroll = false } = {}) {
@@ -531,6 +533,7 @@ function render({ keepScroll = false } = {}) {
   else if (r.name === "wstg") html = viewWstg();
   else if (r.name === "settings") html = viewSettings();
   else if (r.name === "about") html = viewAbout();
+  else if (r.name === "profile") html = viewProfile();
   else html = viewHome();
   main.innerHTML = html;
   applySty(main);
@@ -585,6 +588,7 @@ document.addEventListener("click", e => {
   else if (a === "cal-day") calSelect(b.dataset.d);
   else if (a === "cal-nav") { const d = +b.dataset.dir; cal.m += d; if (cal.m < 0) { cal.m = 11; cal.y--; } if (cal.m > 11) { cal.m = 0; cal.y++; } calRefresh({ dir: d }); }
   else if (a === "cal-today") calSelect(ymd(new Date()));
+  else if (a === "pf-clear") profileClear();
   else if (a === "plan-del") { const l = (S.plan[cal.sel] || []).filter(i => i !== b.dataset.id); if (l.length) S.plan[cal.sel] = l; else delete S.plan[cal.sel]; save(); calRefresh(); toast(tx("Quitada del plan", "Removed from plan"), "x"); }
 });
 document.addEventListener("input", e => {

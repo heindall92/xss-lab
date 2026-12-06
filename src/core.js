@@ -444,8 +444,8 @@ function exportJson() {
 }
 async function resetAll() {
   const word = tx("BORRAR", "RESET");
-  if (!(await confirmBox(tx("Se borrarán todas las flags, la XP, las pistas usadas, las notas y el plan de este navegador. Exporta antes una copia si la quieres conservar.", "All flags, XP, hints used, notes and plan in this browser will be deleted. Export a backup first if you want to keep them."), { okLabel: tx("Borrar progreso", "Delete progress"), typed: word }))) return;
-  S = emptyState(); save(); render({ keepScroll: true }); toast(tx("Progreso borrado", "Progress deleted"), "trash-2");
+  if (!(await confirmBox(tx("Se borrarán todas las flags, la XP, las pistas usadas, las notas y el plan de este navegador. Tu perfil se mantiene. Exporta antes una copia si la quieres conservar.", "All flags, XP, hints used, notes and plan in this browser will be deleted. Your profile stays. Export a backup first if you want to keep them."), { okLabel: tx("Borrar progreso", "Delete progress"), typed: word }))) return;
+  const me = S.profile; S = emptyState(); S.profile = me; save(); render({ keepScroll: true }); toast(tx("Progreso borrado", "Progress deleted"), "trash-2");
 }
 
 /* ---------- Search Card (Pin UI, Ctrl K): la píldora crece hasta ser la tarjeta ---------- */

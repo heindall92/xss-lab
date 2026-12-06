@@ -485,7 +485,6 @@ iframe.sbx { height: 300px; }
 /* ---------- v1.1 · pulido (ver docs/DISENO.md) ---------- */
 /* Barra lateral: rango y autor en una sola tarjeta (deja sitio a las tres auditorías) y degradado que avisa de que la lista sigue. */
 .xp-pill { margin-bottom: 0; align-items: flex-start; }
-.xp-pill .av { display: grid; place-items: center; width: 34px; height: 34px; flex: none; border-radius: 11px; background: var(--accent-soft); color: var(--accent); font: 700 .75rem/1 var(--font-mono); letter-spacing: .02em; }
 .xp-t { flex: 1; min-width: 0; display: grid; gap: 3px; }
 .xp-l { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .xp-l .xp-lv { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -538,7 +537,87 @@ button.tpill:active { transform: scale(.96); }
 .task-card { align-self: start; }
 
 /* Barra superior en móvil: a 320–480px no caben marca + estado + 4 controles. El nombre se oculta visualmente
-   (el héroe ya lo muestra y el enlace conserva su nombre accesible) y, por debajo de 360px, «Acerca de» sale de la
-   barra: sigue a un toque desde Ayuda y Ajustes. Antes los últimos iconos quedaban recortados sin aviso. */
+   (el héroe ya lo muestra y el enlace conserva su nombre accesible) y, desde la v1.2, «Acerca de»
+   cede su sitio al avatar del perfil (≤ 480px): sigue a un toque desde Perfil, Ayuda y Ajustes. */
 @media (max-width: 480px) { .mtop .mt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
-@media (max-width: 360px) { [data-about-btn] { display: none; } }
+
+/* ---------- v1.2 · Perfil (mismo patrón que Megalodon y el resto del ecosistema) ---------- */
+/* Avatar: seis colores con tono propio en oscuro y en claro (contraste del texto ≥ 4.5:1 sobre su fondo). */
+.av { --c: #8fb2ff; display: inline-grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 11px; background: color-mix(in srgb, var(--c) 18%, transparent); color: var(--c); font: 700 .75rem/1 var(--font-mono); letter-spacing: .02em; }
+.av .ic { width: 16px; height: 16px; }
+.av-azul { --c: #8fb2ff; } .av-turquesa { --c: #5ee0d0; } .av-verde { --c: #7ee2a0; } .av-ambar { --c: #ffc163; } .av-coral { --c: #ff9a85; } .av-violeta { --c: #c4a8ff; }
+[data-theme="light"] .av-azul { --c: #1f4fd1; } [data-theme="light"] .av-turquesa { --c: #0b6b62; } [data-theme="light"] .av-verde { --c: #1c6b37; }
+[data-theme="light"] .av-ambar { --c: #8a4b00; } [data-theme="light"] .av-coral { --c: #b1361d; } [data-theme="light"] .av-violeta { --c: #5b2bd6; }
+.av.sm { width: 28px; height: 28px; border-radius: 9px; font-size: .68rem; }
+.av.xl { width: 72px; height: 72px; border-radius: 22px; font-size: 1.35rem; }
+/* Tarjeta de cuenta de la barra lateral: enlaza al perfil. */
+.xp-pill.acct { position: relative; color: var(--ink); text-decoration: none; transition: background-color .16s ease, transform .16s var(--ease-out); }
+@media (hover: hover) and (pointer: fine) { .xp-pill.acct:hover { background: var(--surface-3); } .xp-pill.acct:hover .acct-go { opacity: 1; transform: none; } }
+.xp-pill.acct:active { transform: scale(.98); }
+.xp-pill.acct[aria-current="page"] { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.xp-me b { font-weight: 650; font-size: .86rem; }
+.xp-role { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acct-go { position: absolute; right: 10px; top: 12px; color: var(--ink-3); opacity: 0; transform: translateX(-3px); transition: opacity .16s, transform .16s var(--ease-out); }
+/* Botón de perfil en la barra superior: solo cuando la barra lateral no está. */
+.macct { display: none; padding: 0; }
+.macct[aria-current="page"] .av { box-shadow: inset 0 0 0 1.5px currentColor; }
+@media (max-width: 900px) { .macct { display: inline-grid; place-items: center; } }
+@media (max-width: 480px) { [data-about-btn] { display: none; } }
+/* Página de perfil */
+.pf-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 1100px) { .pf-grid { grid-template-columns: minmax(0, 1fr); } }
+.pf-hero { display: flex; align-items: center; gap: 16px; }
+.pf-who { min-width: 0; display: grid; gap: 4px; justify-items: start; }
+.pf-name { margin: 0; font-size: 1.35rem; font-weight: 700; letter-spacing: -.02em; overflow-wrap: anywhere; }
+.pf-who p { margin: 0; }
+.pf-rank { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); font-size: .75rem; font-weight: 650; }
+.pf-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 18px 0 0; }
+@media (max-width: 560px) { .pf-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.pf-stats div { padding: 12px; border-radius: 14px; background: var(--surface-2); min-width: 0; }
+.pf-stats dt { font-size: .72rem; color: var(--ink-3); }
+.pf-stats dd { margin: 4px 0 0; font-size: 1.15rem; font-weight: 700; }
+.pf-stats dd small { font-size: .72rem; font-weight: 500; color: var(--ink-3); }
+.hm { display: grid; grid-template-rows: repeat(7, 12px); grid-auto-flow: column; grid-auto-columns: 12px; gap: 3px; overflow-x: auto; padding-bottom: 4px; }
+.hm-c { width: 12px; height: 12px; border-radius: 3px; background: color-mix(in srgb, var(--ink) 9%, transparent); }
+.hm-c.l1 { background: color-mix(in srgb, var(--accent) 30%, transparent); } .hm-c.l2 { background: color-mix(in srgb, var(--accent) 52%, transparent); }
+.hm-c.l3 { background: color-mix(in srgb, var(--accent) 75%, transparent); } .hm-c.l4 { background: var(--accent); }
+.hm-leg { display: flex; align-items: center; gap: 4px; margin: 8px 0 6px; font-size: .7rem; color: var(--ink-3); }
+.hm-leg span:first-child { margin-right: 2px; } .hm-leg span:last-child { margin-left: 2px; }
+.pf-badges { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.pf-badges li { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 10px; font-size: .84rem; color: var(--ink-3); min-width: 0; }
+.pf-badges li .grow { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-badges li.got { color: var(--ink); background: var(--surface-2); }
+.pf-bic { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; background: var(--surface-2); flex: none; }
+.pf-badges li.got .pf-bic { background: var(--accent-soft); color: var(--accent); }
+.pf-form { display: grid; gap: 16px; }
+.pf-form fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.pf-form legend { padding: 0; margin-bottom: 6px; font-size: .8rem; font-weight: 600; color: var(--ink-2); }
+.pf-form select.input { appearance: auto; }
+.pchips { display: flex; flex-wrap: wrap; gap: 6px; }
+.pchip { position: relative; }
+.pchip input, .pf-sw input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.pchip span { display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 99px; background: var(--surface-2); font-size: .8rem; font-weight: 550; transition: background-color .16s, color .16s, transform .16s var(--ease-out); }
+.pchip input:checked + span { background: var(--accent); color: var(--accent-ink); }
+.pchip input:focus-visible + span, .pf-sw input:focus-visible + .av { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pchip:active span { transform: scale(.97); }
+.pf-sws { display: flex; flex-wrap: wrap; gap: 8px; }
+.pf-sw { position: relative; }
+.pf-sw .av { width: 32px; height: 32px; border-radius: 99px; background: var(--c); transition: transform .16s var(--ease-out), box-shadow .16s; }
+.pf-sw input:checked + .av { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--c); }
+.pf-sw:active .av { transform: scale(.92); }
+.pf-foot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.pf-saved { flex: 1; margin: 0; min-height: 1.2em; display: inline-flex; align-items: center; gap: 6px; color: var(--ok); }
+.pf-links { display: grid; gap: 2px; }
+@media (prefers-reduced-motion: reduce) { .pchip span, .pf-sw .av, .xp-pill.acct, .acct-go { transition: none; } }
+/* ≤ 360px (iPhone SE, Android compactos): botones de 32px, por encima del mínimo de 24px de WCAG 2.2, para que quepa el avatar. */
+@media (max-width: 360px) {
+  .top-in { gap: 6px; padding: 0 6px 0 10px; }
+  .tacts { gap: 2px; }
+  .tacts .iconbtn, .search-pill { width: 32px; height: 32px; }
+  .lang button { min-width: 26px; padding: 0 4px; }
+  .saved { padding: 0 8px; }
+}
+/* hidden debe ganar a display:grid de .field (si no, «¿Cuál es tu rol?» salía siempre). */
+.field[hidden] { display: none; }
+/* En oscuro el campo (surface) se perdía sobre la tarjeta (surface): un escalón más. */
+.pf-form .input { background: var(--surface-2); }
