@@ -90,7 +90,7 @@ Copia el patrón de Megalodon para que todas las tools del ecosistema se usen ig
 
 ```bash
 npm run build && npm test          # contenido, estado y garantías de seguridad
-npm run test:e2e                   # 54 flags + vistas + interfaz (Playwright)
+npm run test:e2e                   # 76 flags + vistas + interfaz (Playwright)
 npm run capturas                   # regenera docs/img/readme
 npm run links                      # enlaces y redirecciones blandas (necesita red)
 ```

@@ -11,7 +11,7 @@ const bil = (o, where) => { assert.ok(o && typeof o.es === 'string' && o.es && t
 test('ids únicos y numeración', () => {
   const ids = [...SESSIONS, ...AUDITS, ...ALL].map(x => x.id);
   assert.equal(new Set(ids).size, ids.length);
-  assert.ok(SESSIONS.length >= 9 && ALL.length >= 25, `${SESSIONS.length} sesiones, ${ALL.length} retos`);
+  assert.ok(SESSIONS.length >= 10 && ALL.length >= 38, `${SESSIONS.length} sesiones, ${ALL.length} retos`);
 });
 
 test('cada sesión trae teoría bilingüe, recursos válidos y pruebas WSTG conocidas', () => {

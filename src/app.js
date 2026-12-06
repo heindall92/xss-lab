@@ -25,6 +25,7 @@ function scItems() {
   AUDITS.forEach(x => { x._audit = true; add("au:" + x.id, "audit", x.icon, `${sNum(x)} · ${T(x.title)}`, T(x.goal), () => go("#/a/" + x.id));
     (x.ch || []).forEach(c => add("c:" + c.id, "audit", "flag", T(c.t), `${sNum(x)} · ${kindName(c.kind)} · WSTG-${c.wstg}`, () => go("#/a/" + x.id + "/c/" + c.id))); });
   CONTEXTS.forEach(c => add("cx:" + c.id, "context", c.icon, T(c.n), c.ex, () => go("#/contextos", { hl: c.id })));
+  CHEAT_GROUPS.forEach(g => add("cg:" + g.id, "context", g.icon, `${tx("Chuleta", "Cheat sheet")} · ${T(g.n)}`, T(g.d), () => { CS.g = g.id; CS.q = ""; CS.fam = "all"; go("#/contextos", { top: 1 }); }));
   Object.entries(RES).forEach(([k, r]) => add("r:" + k, "res", KIND_ICON[r.k] || "link", T(r.t), r.s, () => window.open(r.u, "_blank", "noopener")));
   Object.entries(WSTG_T).forEach(([k, w]) => add("w:" + k, "wstg", "shield-check", `WSTG-${k} · ${T(w.n)}`, "", () => go("#/wstg", { hl: k })));
   add("act:theme", "action", settings.theme === "dark" ? "sun" : "moon", themeLabel(), "Shift+T", toggleTheme);
@@ -39,7 +40,7 @@ const PAGES = [
   { id: "home", hash: "#/", icon: "layout-dashboard", label: () => tx("Resumen", "Overview") },
   { id: "sessions", hash: "#/sesiones", icon: "layers", label: () => tx("Sesiones", "Sessions") },
   { id: "audits", hash: "#/auditoria", icon: "crosshair", label: () => tx("Auditoría", "Audit") },
-  { id: "contexts", hash: "#/contextos", icon: "braces", label: () => tx("Contextos", "Contexts") },
+  { id: "contexts", hash: "#/contextos", icon: "braces", label: () => tx("Chuleta", "Cheat sheet") },
   { id: "res", hash: "#/recursos", icon: "library", label: () => tx("Recursos", "Resources") },
   { id: "wstg", hash: "#/wstg", icon: "shield-check", label: () => tx("Mapa WSTG", "WSTG map") },
   { id: "settings", hash: "#/ajustes", icon: "settings", label: () => tx("Ajustes", "Settings") },
@@ -110,7 +111,7 @@ function viewHome() {
       <h2 id="hero-t">XSS Lab</h2>
       <p class="lead">${tx(`${ALL_CH.length} retos con flag de usuario y de root. Los payloads solo corren en una caja de arena aislada y la única prueba es un alert(), print() o solved(). Sin red y sin datos reales.`, `${ALL_CH.length} challenges with a user and a root flag. Payloads only run in an isolated sandbox and the only proof is an alert(), print() or solved(). No network and no real data.`)}</p>
       <div class="cta">${nx ? `<a class="btn" href="#/s/${nx.id}">${ic("play", "sm")}${sStat(nx).st === "doing" ? tx("Continuar", "Continue") : tx("Empezar", "Start")}: ${sNum(nx)}</a>` : `<a class="btn" href="#/auditoria">${ic("crosshair", "sm")}${tx("Ir a Auditoría", "Go to Audit")}</a>`}
-      <a class="btn btn-ghost" href="#/contextos">${ic("braces", "sm")}${tx("Chuleta de contextos", "Contexts cheat sheet")}</a></div>
+      <a class="btn btn-ghost" href="#/contextos">${ic("braces", "sm")}${tx(`Chuleta de payloads (${CHEAT.length})`, `Payload cheat sheet (${CHEAT.length})`)}</a></div>
     </div>
     <div class="hero-art" aria-hidden="true"></div>
   </section>
@@ -191,7 +192,7 @@ function viewSession(id) {
 function auditState(x) {
   const s = sStat(x), d = stepsDone(x.id).length, n = (x.steps || []).length;
   if (s.st === "done") return { k: "done", tone: "green", label: tx("Hecha", "Done"), icon: "circle-check" };
-  if (s.d || d) return { k: "doing", tone: "amber", label: tx("En curso", "In progress"), icon: "activity" };
+  if (s.d || d) return { k: "doing", tone: "orange", label: tx("En curso", "In progress"), icon: "activity" };
   return { k: "todo", tone: "gray", label: tx("Pendiente", "Pending"), icon: "circle-dashed" };
 }
 function taskProgHtml(x) {
@@ -397,14 +398,139 @@ function rerenderChallenge() {
   refreshShell();
 }
 
+/* ---------- chuleta de payloads (v1.2): buscar, filtrar por grupo y contexto, copiar ---------- */
+const CS = { tab: "lab", q: "", fam: "all", g: "all" };
+const PB = { q: "" };
+const PB_ROW = 56;
+const csCtx = e => (e.c.length > 1 ? tx("Varios contextos", "Several contexts") : T(CHEAT_CTX[e.c[0]][1]));
+const csHay = e => fold(`${e.p} ${T(e.n)} ${csCtx(e)} ${T(CHEAT_GROUPS.find(g => g.id === e.g).n)}`);
+function csMatch({ ignoreGroup = false } = {}) {
+  const words = fold(CS.q).split(/\s+/).filter(Boolean);
+  return CHEAT.filter(e => (ignoreGroup || CS.g === "all" || e.g === CS.g)
+    && (CS.fam === "all" || e.c.some(c => CHEAT_CTX[c][0] === CS.fam))
+    && words.every(w => csHay(e).includes(w)));
+}
+function csCopyBtn(e) { return `<button type="button" class="iconbtn cs-copy" data-act="cs-copy" data-id="${e.id}" aria-label="${tx("Copiar payload", "Copy payload")}" title="${tx("Copiar", "Copy")}">${ic("copy", "sm")}</button>`; }
+function csRowHtml(e) {
+  return `<li class="cs-row" id="${e.id}"><div class="cs-main"><code class="cs-code">${esc(e.p)}</code><p class="cs-note">${esc(T(e.n))}</p>
+    <div class="cs-meta"><span class="pill mono">${esc(csCtx(e))}</span>${e.ok ? "" : `<span class="pill warn">${tx("No se ejecuta", "Does not run")}</span>`}${e.c[0] === "info" ? `<span class="pill">${tx("Informativo", "Informational")}</span>` : ""}</div></div>${csCopyBtn(e)}</li>`;
+}
+function csResultsHtml() {
+  const list = csMatch(), by = new Map();
+  list.forEach(e => (by.get(e.g) || by.set(e.g, []).get(e.g)).push(e));
+  if (!list.length) return `<div class="card cs-empty" role="status"><div class="h2row">${ic("search-x")}<h2>${tx("Sin resultados", "No results")}</h2></div><p class="muted">${tx("Prueba otra palabra, otro grupo o quita el filtro de contexto.", "Try another word, another group or clear the context filter.")}</p><button type="button" class="btn" data-act="cs-reset">${ic("rotate-ccw", "sm")}${tx("Quitar filtros", "Clear filters")}</button></div>`;
+  return CHEAT_GROUPS.filter(g => by.has(g.id)).map(g => `<section class="card cs-group" id="csg-${g.id}" aria-labelledby="csh-${g.id}"><div class="h2row">${ic(g.icon)}<h2 id="csh-${g.id}">${esc(T(g.n))}</h2><span class="grow"></span><span class="pill mono">${by.get(g.id).length}</span></div>
+    <p class="small muted cs-desc">${esc(T(g.d))}</p><ul class="cs-list">${by.get(g.id).map(csRowHtml).join("")}</ul></section>`).join("");
+}
+function csChipsHtml() {
+  const base = csMatch({ ignoreGroup: true }), cnt = id => base.filter(e => e.g === id).length;
+  const chip = (id, label, n) => `<button type="button" class="cs-chip" data-act="cs-group" data-v="${id}" aria-pressed="${CS.g === id}" ${n === 0 && CS.g !== id ? "data-zero" : ""}>${esc(label)} <b class="num">${n}</b></button>`;
+  return chip("all", tx("Todos", "All"), base.length) + CHEAT_GROUPS.map(g => chip(g.id, T(g.n), cnt(g.id))).join("");
+}
+function csCountText() { const n = csMatch().length; return tx(`${n} de ${CHEAT.length} payloads`, `${n} of ${CHEAT.length} payloads`); }
+function csRefresh() {
+  const r = $("#cs-results"); if (!r) return;
+  r.innerHTML = csResultsHtml(); $("#cs-chips").innerHTML = csChipsHtml(); $("#cs-count").textContent = csCountText();
+  const clr = $("#cs-clear"); if (clr) clr.hidden = !(CS.q || CS.fam !== "all" || CS.g !== "all");
+}
+async function csCopy(id) {
+  const e = CHEAT.find(x => x.id === id); if (!e) return;
+  let ok = false;
+  try { await navigator.clipboard.writeText(e.p); ok = true; } catch {
+    const t = document.createElement("textarea"); t.value = e.p; t.className = "sr"; document.body.append(t); t.select();
+    try { ok = document.execCommand("copy"); } catch { ok = false; } t.remove();
+  }
+  toast(ok ? tx("Payload copiado", "Payload copied") : tx("No se pudo copiar: selecciónalo a mano", "Could not copy: select it by hand"), ok ? "copy" : "x");
+}
+
+function pbMatch() {
+  const words = fold(PB.q).split(/\s+/).filter(Boolean);
+  return words.length ? PBOX.filter(e => words.every(w => fold(e.p).includes(w))) : PBOX;
+}
+function pbCountText() {
+  const n = pbMatch().length;
+  return tx(`${n} de ${PBOX.length} líneas`, `${n} of ${PBOX.length} lines`);
+}
+function pbPaint() {
+  const view = $("#pb-view"), count = $("#pb-count"), clr = $("#pb-clear");
+  if (count) count.textContent = pbCountText();
+  if (clr) clr.hidden = !PB.q;
+  if (!view) return;
+  const list = pbMatch();
+  if (!list.length) {
+    const ul = $("#pb-list"); if (ul) ul.remove();
+    if (!$("#pb-empty")) view.insertAdjacentHTML("beforeend", `<div class="card cs-empty" id="pb-empty" role="status"><div class="h2row">${ic("search-x")}<h2>${tx("Sin resultados", "No results")}</h2></div><p class="muted">${tx("Prueba otra palabra o quita el filtro.", "Try another word or clear the filter.")}</p><button type="button" class="btn" data-act="pb-reset">${ic("rotate-ccw", "sm")}${tx("Quitar filtro", "Clear filter")}</button></div>`);
+    return;
+  }
+  $("#pb-empty")?.remove();
+  let ul = $("#pb-list");
+  if (!ul) { view.insertAdjacentHTML("beforeend", `<ul class="pb-list" id="pb-list" role="list"></ul>`); ul = $("#pb-list"); }
+  const h = view.clientHeight || 400, st = view.scrollTop, over = 12;
+  const i0 = Math.max(0, Math.floor(st / PB_ROW) - over);
+  const i1 = Math.min(list.length, Math.ceil((st + h) / PB_ROW) + over);
+  ul.style.height = (list.length * PB_ROW) + "px";
+  ul.innerHTML = list.slice(i0, i1).map((e, k) => `<li class="pb-row" role="listitem" data-id="${e.id}" data-sty="transform:translateY(${(i0 + k) * PB_ROW}px)"><code class="pb-code" title="${esc(e.p)}">${esc(e.p)}</code><button type="button" class="iconbtn cs-copy" data-act="pb-copy" data-id="${e.id}" aria-label="${tx("Copiar payload", "Copy payload")}" title="${tx("Copiar", "Copy")}">${ic("copy", "sm")}</button></li>`).join("");
+}
+function pbMount() {
+  pbPaint();
+  const view = $("#pb-view");
+  if (view && !view.dataset.pb) {
+    view.dataset.pb = "1";
+    view.addEventListener("scroll", () => pbPaint(), { passive: true });
+  }
+}
+function csShowTab() {
+  const lab = $("#cs-lab"), pro = $("#cs-profe");
+  if (lab) lab.hidden = CS.tab !== "lab";
+  if (pro) pro.hidden = CS.tab !== "profe";
+  if (CS.tab === "profe") requestAnimationFrame(() => { pbMount(); ltMount(); });
+}
+async function pbCopy(id) {
+  const e = PBOX.find(x => x.id === id); if (!e) return;
+  let ok = false;
+  try { await navigator.clipboard.writeText(e.p); ok = true; } catch {
+    const ta = document.createElement("textarea"); ta.value = e.p; ta.className = "sr"; document.body.append(ta); ta.select();
+    try { ok = document.execCommand("copy"); } catch { ok = false; } ta.remove();
+  }
+  toast(ok ? tx("Payload copiado", "Payload copied") : tx("No se pudo copiar: selecciónalo a mano", "Could not copy: select it by hand"), ok ? "copy" : "x");
+}
+
 function viewContexts() {
-  return `${head("braces", tx("Referencia", "Reference"), tx("Chuleta de contextos", "Contexts cheat sheet"), tx("Dónde cae tu entrada, qué la rompe y cómo se defiende. Para payloads concretos, la lista del curso está en Recursos.", "Where your input lands, what breaks it and how it is defended. For concrete payloads, the course list is in Resources."))}
+  const groups = CHEAT_GROUPS.length;
+  const tabs = ltabsHtml({ id: "cs", label: tx("Lista", "List"), items: [
+    { v: "lab", label: tx("Chuleta del laboratorio", "Lab cheat sheet"), icon: "braces", count: String(CHEAT.length) },
+    { v: "profe", label: tx("Lista del profe (payload-box)", "Instructor list (payload-box)"), icon: "file-text", count: String(PBOX.length) }
+  ], cur: CS.tab, act: "cs-tab" });
+  return `${head("braces", tx("Referencia", "Reference"), tx("Chuleta de payloads", "Payload cheat sheet"), tx(`${CHEAT.length} payloads propios en ${groups} grupos, más las ${PBOX.length} líneas de la lista del curso. La chuleta del laboratorio está probada en la caja de arena; la lista del profe se muestra solo como texto.`, `${CHEAT.length} lab payloads in ${groups} groups, plus the ${PBOX.length} lines of the course list. The lab cheat sheet is tested in the sandbox; the instructor list is shown as text only.`))}
+  ${tabs}
+  <div id="cs-lab" class="cs-panel" ${CS.tab === "lab" ? "" : "hidden"}>
+  <aside class="callout info cs-source" aria-label="${tx("Fuente y licencia", "Source and licence")}">${ic("info")}<div><p><b>${tx("Chuleta del laboratorio:", "Lab cheat sheet:")}</b> ${tx(`${CHEAT.length} payloads escritos de nuevo para este lab, agrupados por contexto y técnica, y probados en la caja de arena. Solo disparan alert, print, confirm, prompt o solved().`, `${CHEAT.length} payloads written for this lab, grouped by context and technique, and tested in the sandbox. They only fire alert, print, confirm, prompt or solved().`)}</p>
+    <p class="small muted">${tx("La lista original del curso está en la pestaña «Lista del profe (payload-box)», con su atribución.", "The original course list is in the «Instructor list (payload-box)» tab, with its attribution.")}</p></div></aside>
+  <section class="card cs-bar" aria-label="${tx("Buscar y filtrar", "Search and filter")}">
+    <div class="cs-tools"><label class="cs-search">${ic("search", "sm")}<span class="sr">${tx("Buscar payloads", "Search payloads")}</span><input class="input" id="cs-q" type="search" value="${esc(CS.q)}" placeholder="${tx("Buscar: onerror, svg, sin paréntesis, javascript:…", "Search: onerror, svg, no parentheses, javascript:…")}" autocomplete="off" spellcheck="false"></label>
+      <label class="cs-fam"><span class="sr">${tx("Contexto", "Context")}</span><select class="input" id="cs-fam"><option value="all">${tx("Todos los contextos", "All contexts")}</option>${CHEAT_FAMS.map(([k, l]) => `<option value="${k}" ${CS.fam === k ? "selected" : ""}>${esc(T(l))}</option>`).join("")}</select></label>
+      <button type="button" class="btn btn-ghost" id="cs-clear" data-act="cs-reset" ${CS.q || CS.fam !== "all" || CS.g !== "all" ? "" : "hidden"}>${ic("x", "sm")}${tx("Quitar filtros", "Clear filters")}</button></div>
+    <div class="cs-chips" id="cs-chips" role="group" aria-label="${tx("Grupos", "Groups")}">${csChipsHtml()}</div>
+    <p class="small muted" id="cs-count" role="status" aria-live="polite">${csCountText()}</p></section>
+  <div id="cs-results" class="cs-results">${csResultsHtml()}</div>
+  <h2 class="cs-h2">${tx("Contextos: dónde cae tu entrada", "Contexts: where your input lands")}</h2>
   <div class="ctx-grid">${CONTEXTS.map(c => `<section class="card ctx" id="cx-${c.id}" aria-labelledby="cxh-${c.id}"><div class="h2row">${ic(c.icon)}<h2 id="cxh-${c.id}">${esc(T(c.n))}</h2></div>
     <pre class="code mono">${esc(c.ex)}</pre>
     <p><b>${tx("Lo rompe", "Breaks it")}:</b> ${esc(T(c.br))}</p>
     <p><b>${tx("Defensa", "Defence")}:</b> ${esc(T(c.fx))}</p></section>`).join("")}</div>
-  <p class="small muted" data-sty="margin-top:14px">${tx("Recurso del curso:", "Course resource:")} <a href="${RES.pbox.u}" target="_blank" rel="noopener noreferrer">payload-box/xss-payload-list${NEWTAB()}</a> · <a href="${RES.owprev.u}" target="_blank" rel="noopener noreferrer">OWASP XSS Prevention Cheat Sheet${NEWTAB()}</a></p>`;
+  <p class="small muted cs-foot">${tx("Más lectura:", "More reading:")} <a href="${RES.owprev.u}" target="_blank" rel="noopener noreferrer">OWASP XSS Prevention Cheat Sheet${NEWTAB()}</a></p>
+  </div>
+  <div id="cs-profe" class="cs-panel" ${CS.tab === "profe" ? "" : "hidden"}>
+  <aside class="callout info cs-source" aria-label="${tx("Fuente y licencia", "Source and licence")}">${ic("info")}<div><p><b>${tx("Lista del profe:", "Instructor list:")}</b> <a href="${RES.pbox.u}" target="_blank" rel="noopener noreferrer">payload-box/xss-payload-list${NEWTAB()}</a> (<a href="${RES.pbox.u}/blob/main/Payloads/All-In-One.txt" target="_blank" rel="noopener noreferrer">All-In-One.txt${NEWTAB()}</a>), ${tx("autor", "author")} payload-box. ${tx(`${PBOX.length} líneas, tal cual en la fuente.`, `${PBOX.length} lines, as in the source.`)}</p>
+    <p class="small muted">${tx("El README de ese repositorio muestra una insignia MIT; no incluye un archivo LICENSE (la API de GitHub devuelve license: null). Se incluye con atribución y se muestra solo como texto: no se ejecuta ni se interpreta como HTML. Úsala solo en entornos autorizados.", "That repository's README shows an MIT badge; it has no LICENSE file (the GitHub API returns license: null). It is included with attribution and shown as text only: it is not executed or parsed as HTML. Use it only in authorised environments.")}</p></div></aside>
+  <section class="card cs-bar" aria-label="${tx("Buscar en la lista del profe", "Search the instructor list")}">
+    <div class="cs-tools"><label class="cs-search">${ic("search", "sm")}<span class="sr">${tx("Buscar en la lista", "Search the list")}</span><input class="input" id="pb-q" type="search" value="${esc(PB.q)}" placeholder="${tx("Buscar en la lista del profe…", "Search the instructor list…")}" autocomplete="off" spellcheck="false"></label>
+      <button type="button" class="btn btn-ghost" id="pb-clear" data-act="pb-reset" ${PB.q ? "" : "hidden"}>${ic("x", "sm")}${tx("Quitar filtro", "Clear filter")}</button></div>
+    <p class="small muted" id="pb-count" role="status" aria-live="polite">${pbCountText()}</p></section>
+  <div id="pb-view" class="pb-view" tabindex="0" aria-label="${tx("Líneas de la lista del profe", "Lines of the instructor list")}"></div>
+  </div>`;
 }
+
 
 function openHelp() {
   if (modalStack.length) return;
@@ -539,7 +665,7 @@ function render({ keepScroll = false } = {}) {
   main.innerHTML = html;
   applySty(main);
   document.title = (r.name === "home" ? "" : ($("h1", main)?.textContent || "") + " · ") + "XSS Lab";
-  refreshShell(); ltMount(main); calMount(main);
+  refreshShell(); ltMount(main); calMount(main); if (r.name === "contexts" && CS.tab === "profe") pbMount();
   if (!REDUCED.matches && !keepScroll) { main.classList.remove("enter"); void main.offsetWidth; main.classList.add("enter"); }
   if (keepScroll) scrollTo(0, y);
   else if (!firstRender) { scrollTo(0, 0); main.focus({ preventScroll: true }); }
@@ -578,6 +704,12 @@ document.addEventListener("click", e => {
   else if (a === "plan-today") { const id = b.dataset.id, d = ymd(new Date()); if (!(S.plan[d] || []).includes(id)) (S.plan[d] = S.plan[d] || []).push(id); save(); refreshTask(id); toast(tx("Planificada para hoy", "Planned for today"), "calendar-plus"); }
   else if (a === "variant") { const ta = $("#payload"); if (ta) UI.drafts[b.dataset.cid + ":" + variantOf(b.dataset.cid)] = ta.value; UI.variant[b.dataset.cid] = b.dataset.v; render({ keepScroll: true }); }
   else if (a === "help") openHelp();
+  else if (a === "cs-copy") csCopy(b.dataset.id);
+  else if (a === "cs-group") { CS.g = b.dataset.v; csRefresh(); }
+  else if (a === "cs-reset") { CS.q = ""; CS.fam = "all"; CS.g = "all"; const q = $("#cs-q"), f = $("#cs-fam"); if (q) q.value = ""; if (f) f.value = "all"; csRefresh(); }
+  else if (a === "cs-tab") { CS.tab = b.dataset.v; ltSelect(b); csShowTab(); }
+  else if (a === "pb-copy") pbCopy(b.dataset.id);
+  else if (a === "pb-reset") { PB.q = ""; const q = $("#pb-q"); if (q) q.value = ""; const v = $("#pb-view"); if (v) v.scrollTop = 0; pbPaint(); }
   else if (a === "run-ch") runChallenge(b.dataset.cid);
   else if (a === "hint") {
     const n = revealHint(b.dataset.cid); toast(tx(`Pista ${n}`, `Hint ${n}`), "lightbulb"); render({ keepScroll: true });
@@ -599,11 +731,15 @@ document.addEventListener("input", e => {
     clearTimeout(noteTimer);
     noteTimer = setTimeout(() => { if (t.value.trim()) S.notes[id] = t.value; else delete S.notes[id]; save(); if (st) st.textContent = saveOk ? tx("Nota guardada", "Note saved") : tx("No se pudo guardar", "Could not save"); }, 400);
   }
+  if (t.id === "cs-q") { CS.q = t.value; csRefresh(); }
+  if (t.id === "pb-q") { PB.q = t.value; const v = $("#pb-view"); if (v) v.scrollTop = 0; pbPaint(); }
   if (t.id === "res-q") { UI.resQ = t.value; const box = $("#res-list"); if (box) box.innerHTML = resListHtml(); }
   if (t.id === "payload") UI.drafts[t.dataset.cid + ":" + variantOf(t.dataset.cid)] = t.value;
 });
 document.addEventListener("change", e => {
-  const t = e.target; if (!t.matches?.("[data-step]")) return;
+  const t = e.target;
+  if (t.id === "cs-fam") { CS.fam = t.value; csRefresh(); return; }
+  if (!t.matches?.("[data-step]")) return;
   toggleStep(t.dataset.step, +t.dataset.i, t.checked); refreshTask(t.dataset.step); refreshShell();
 });
 let noteTimer;

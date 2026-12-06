@@ -4,7 +4,7 @@
 "use strict";
 const KIND_TXT = { student: ["Estudiante", "Student"], pro: ["Profesional", "Professional"], teacher: ["Docente", "Teacher"], self: ["Autodidacta", "Self-taught"], switch: ["Cambio de carrera", "Career switcher"] };
 const ROLE_TXT = { pentester: ["Pentester", "Pentester"], bugbounty: ["Bug bounty", "Bug bounty"], appsec: ["AppSec / desarrollo seguro", "AppSec / secure development"], dev: ["Desarrollo web", "Web development"], soc: ["Analista SOC", "SOC analyst"], auditor: ["Auditoría", "Audit"], sysadmin: ["Administración de sistemas", "Systems administration"], student: ["Estudiante", "Student"], other: ["Otro", "Other"] };
-const COLOR_TXT = { azul: ["Azul", "Blue"], turquesa: ["Turquesa", "Teal"], verde: ["Verde", "Green"], ambar: ["Ámbar", "Amber"], coral: ["Coral", "Coral"], violeta: ["Violeta", "Violet"] };
+const COLOR_TXT = { azul: ["Azul", "Blue"], turquesa: ["Turquesa", "Teal"], verde: ["Verde", "Green"], naranja: ["Naranja", "Orange"], coral: ["Coral", "Coral"], violeta: ["Violeta", "Violet"] };
 const pt = pair => (pair ? pair[LANG === "en" ? 1 : 0] : "");
 const initials = name => String(name || "").trim().split(/\s+/).filter(Boolean).slice(0, 2).map(w => Array.from(w)[0].toUpperCase()).join("");
 const roleLabel = p => (p.role === "other" ? p.roleOther || pt(ROLE_TXT.other) : pt(ROLE_TXT[p.role]));

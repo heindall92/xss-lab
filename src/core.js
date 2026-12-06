@@ -13,13 +13,14 @@ const pad2 = n => String(n).padStart(2, "0");
 
 /* ---------- ajustes e idioma ---------- */
 const SKEY = "xsslab:settings", DKEY = "xsslab:v1";
-const ACCENTS = [["azul", "Azul eléctrico", "Electric blue"], ["rosa", "Rosa", "Pink"], ["solar", "Solar", "Solar"], ["glaciar", "Glaciar", "Glacier"], ["orquidea", "Orquídea", "Orchid"], ["verde", "Verde", "Green"], ["rojo", "Rojo", "Red"]];
+const ACCENTS = [["azul", "Azul eléctrico", "Electric blue"], ["rosa", "Rosa", "Pink"], ["naranja", "Naranja eléctrico", "Electric orange"], ["glaciar", "Glaciar", "Glacier"], ["orquidea", "Orquídea", "Orchid"], ["verde", "Verde", "Green"], ["rojo", "Rojo", "Red"]];
 const store = {
   ok: (() => { try { localStorage.setItem("xsslab:t", "1"); localStorage.removeItem("xsslab:t"); return true; } catch { return false; } })(),
   get(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch { return null; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } },
 };
 const settings = Object.assign({ theme: matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark", accent: "azul", lang: (navigator.language || "es").toLowerCase().startsWith("es") ? "es" : "en", themeFx: "drop", recent: [] }, store.get(SKEY) || {});
+if (settings.accent === "solar") settings.accent = "naranja";   // v1.3: el acento «solar» ya no existe: pasa al naranja eléctrico
 if (!ACCENTS.some(a => a[0] === settings.accent)) settings.accent = "azul";
 let LANG = settings.lang === "en" ? "en" : "es";
 const saveSettings = () => store.set(SKEY, settings);
