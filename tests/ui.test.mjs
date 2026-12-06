@@ -176,3 +176,41 @@ test('Respuesta HTML pinta el payload como texto en la app: nunca se ejecuta fue
   assert.deepEqual(await appErrors(), []);
   await ctx.close();
 });
+
+test('chuleta: busca, filtra por familia y grupo, cuenta, copia y limpia filtros', async () => {
+  const { ctx, page, appErrors, requests } = await open(browser, base);
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(base).origin });
+  await go(page, '#/contextos');
+  const total = await page.$$eval('#cs-results .cs-row', l => l.length);
+  assert.ok(total >= 300, `la chuleta lista todo (${total})`);
+  assert.equal(await page.isVisible('#cs-clear'), false, 'sin filtros no hay botón de limpiar');
+  const count = () => page.textContent('#cs-count');
+  assert.match(await count(), new RegExp(`${total} de ${total}`));
+  await page.fill('#cs-q', 'svg');
+  const nSvg = await page.$$eval('#cs-results .cs-row', l => l.length);
+  assert.ok(nSvg > 5 && nSvg < total, `la búsqueda reduce (${nSvg} de ${total})`);
+  // La búsqueda también mira la nota en el otro idioma, así que unas pocas filas pueden no mostrar «svg» a la vista.
+  const sin = await page.$$eval('#cs-results .cs-row', l => l.filter(r => !/svg/i.test(r.textContent)).length);
+  assert.ok(sin <= nSvg * 0.1, `casi todas las filas muestran «svg» (${sin} sin él de ${nSvg})`);
+  assert.match(await count(), new RegExp(`${nSvg} de ${total}`));
+  assert.equal(await page.isVisible('#cs-clear'), true);
+  await page.fill('#cs-q', 'zzzz-no-existe-zzzz');
+  assert.equal(await page.$$eval('#cs-results .cs-row', l => l.length), 0);
+  assert.ok((await page.textContent('#cs-results')).trim().length > 5, 'el estado vacío explica qué pasó');
+  await page.click('#cs-clear');
+  assert.equal(await page.$$eval('#cs-results .cs-row', l => l.length), total, 'limpiar restaura la lista');
+  assert.equal(await page.inputValue('#cs-q'), '');
+  const groups = await page.$$eval('#cs-chips [data-act="cs-group"]', l => l.map(b => b.dataset.v));
+  assert.ok(groups.length > 10, 'hay un chip por grupo');
+  await page.click(`#cs-chips [data-act="cs-group"][data-v="${groups[1]}"]`);
+  const nG = await page.$$eval('#cs-results .cs-row', l => l.length);
+  assert.ok(nG > 0 && nG < total, `el grupo filtra (${nG})`);
+  await page.click('#cs-clear');
+  const first = await page.$eval('#cs-results .cs-row', r => r.querySelector('.cs-code').textContent);
+  await page.click('#cs-results .cs-row [data-act="cs-copy"]');
+  await page.waitForFunction(() => /copiado|copied/i.test(document.querySelector('.toast')?.textContent || ''));
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), first, 'el portapapeles recibe el payload exacto');
+  assert.deepEqual(await appErrors(), []);
+  assert.deepEqual(requests, [], 'sin peticiones externas');
+  await ctx.close();
+});

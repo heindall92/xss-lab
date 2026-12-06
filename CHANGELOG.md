@@ -1,5 +1,34 @@
 # Cambios
 
+## 1.2.0 · 2026-12-06
+
+La chuleta pasa de un puñado de ejemplos a una referencia de verdad, hay 11 retos más y el acento «Solar» pasa a naranja eléctrico.
+
+### Nuevo
+- **Chuleta de payloads** (`#/contextos`): 411 payloads en 18 grupos (etiquetas, eventos, atributos con y sin comillas, URLs, JavaScript, plantillas, SVG y MathML, políglotas, filtros, codificaciones, sumideros del DOM, CSP y frameworks). Buscador, filtro por contexto, chips por grupo con su contador, botón de copiar en cada payload y estado vacío. Los 9 contextos con su defensa siguen debajo.
+- **Cada payload de la chuleta está probado** en la caja de arena (`tests/cheat.test.mjs`): ejecuta lo que dice o, si está marcado como negativo, no ejecuta. Solo dispara `alert`, `print`, `confirm`, `prompt` o `solved()`; un escáner de tokens prohíbe cookies, red, almacenamiento y demás.
+- **Licencia y atribución**: [payload-box/xss-payload-list](https://github.com/payload-box/xss-payload-list) (`All-In-One.txt`) es la lista del curso y la base de los grupos, pero su repositorio no incluye archivo de licencia. No se copia ni se redistribuye su contenido: las entradas están escritas de nuevo. La atribución y el enlace son visibles en la chuleta y en el README.
+- **11 retos nuevos** (38 en total, 76 flags, 1920 XP), cada uno con flag de usuario y de root, tres pistas, solución, defensa y prueba WSTG:
+  - S02: `s02-sincomillas` (atributo sin comillas) y `s02-entidades` (`href` con entidades HTML).
+  - S03: `s03-onclick` (cadena JavaScript dentro de un manejador `onclick`).
+  - S04: `s04-comentario` (salir de un comentario HTML, incluido `--!>`).
+  - S05: `s05-outer` (`outerHTML`) y `s05-write` (`document.write`).
+  - S06: `s06-espacios` (filtro sin espacios) y `s06-svg` (SVG y SMIL).
+  - **Sesión 10 · Codificaciones y evasión avanzada**: `s10-palabras` (palabras vetadas por concatenación y `constructor`), `s10-unicode` (entidades y `\u0061`) y `s10-doble` (doble codificación de URL).
+- **Acento «Naranja eléctrico»** en modo oscuro (`#ff7a1a`) y claro (`#ff6a00` en rellenos y `#a03600` para texto, con contraste de 7:1).
+- La caja de arena dispara también eventos de SVG y MathML con un clic sintético, y los `javascript:` de enlaces que no son HTML.
+
+### Cambiado
+- **El acento «Solar» desaparece**: se sustituye por el naranja eléctrico (quien lo tuviera elegido pasa a naranja) y los avisos, insignias y fichas de calendario usan naranja.
+- Nuevo token `--accent-fill` para rellenos y anillos, separado de `--accent`, que se queda para el texto.
+- La navegación llama «Chuleta» a la vista de contextos.
+
+### Pruebas
+- 76 flags en Playwright (todas con su solución de referencia y ninguna con una entrada inofensiva).
+- `tests/cheat.test.mjs`: tamaño, grupos, bilingüe, sin duplicados, sin tokens prohibidos y ejecución real de cada payload.
+- `tests/ui.test.mjs`: la chuleta busca, filtra, cuenta, copia el payload exacto y limpia los filtros.
+- `tests/repo.test.mjs`: sin el tono antiguo, naranja eléctrico en los dos modos, atribución en la chuleta y el README, y versión 1.2.0.
+
 ## 1.1.0 · 2026-12-06
 
 Pulido de diseño y de contenido. El razonamiento de cada decisión, con las heurísticas de Nielsen que resuelve, está en [docs/DISENO.md](docs/DISENO.md).

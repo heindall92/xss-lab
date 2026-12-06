@@ -23,8 +23,8 @@ test('cleanState acepta auditorías en el plan y descarta ids desconocidos', () 
   assert.deepEqual(s.plan, { '2026-12-06': ['a02', 's01'] });
 });
 
-test('XP: 27 retos y la XP máxima cuadra con los niveles', () => {
-  assert.equal(M.ALL_CH.length, 27);
+test('XP: 38 retos y la XP máxima cuadra con los niveles', () => {
+  assert.equal(M.ALL_CH.length, 38);
   const max = M.ALL_CH.reduce((a, c) => a + (5 + 5 * c.lvl) + (10 + 10 * c.lvl), 0);
   assert.equal(M.XP_MAX(), max);
 });

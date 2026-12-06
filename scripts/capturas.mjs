@@ -26,9 +26,19 @@ for (const theme of ['dark', 'light']) {
   await page.click('[data-act="out-tab"][data-v="src"]'); await page.waitForSelector('#src-view:not([hidden])'); await page.waitForTimeout(250); await shoot(page, `${theme}-respuesta`);
   await go(page, '#/a/a01'); await shoot(page, `${theme}-auditoria`);
   await go(page, '#/contextos'); await shoot(page, `${theme}-contextos`);
+  await solveOne(page, '#/s/s10/c/s10-unicode', '<img src=x onerror=&#97;lert(1)>'); await shoot(page, `${theme}-reto-nuevo`);
   await go(page, '#/recursos'); await shoot(page, `${theme}-recursos`);
   await go(page, '#/ajustes'); await shoot(page, `${theme}-ajustes`);
   await page.keyboard.press('?'); await page.waitForSelector('.modal'); await page.waitForTimeout(250); await shoot(page, `${theme}-ayuda`); await page.keyboard.press('Escape');
+  await ctx.close();
+}
+// Acento naranja eléctrico (v1.2): la ficha de la chuleta con un payload filtrado, en oscuro y en claro.
+for (const theme of ['dark', 'light']) {
+  const { ctx, page } = await open(browser, url, { theme, reduced: true });
+  await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('xsslab:settings')); s.accent = 'naranja'; localStorage.setItem('xsslab:settings', JSON.stringify(s)); });
+  await page.reload(); await page.waitForSelector('#main h1');
+  await solveOne(page, '#/s/s01/c/s01-buscar', '<script>alert(1)</script>');
+  await go(page, '#/contextos'); await page.fill('#cs-q', 'svg'); await page.waitForTimeout(200); await shoot(page, `${theme}-naranja`);
   await ctx.close();
 }
 {
