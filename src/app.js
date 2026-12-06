@@ -21,8 +21,9 @@ function scItems() {
   const it = [], add = (key, cat, icon, label, sub, run) => it.push({ key, cat, icon, label, sub, run, hay: fold(label + " " + (sub || "")) });
   PAGES.forEach(p => add("p:" + p.id, "page", p.icon, p.label(), "", () => go(p.hash)));
   SESSIONS.forEach(x => add("s:" + x.id, "session", x.icon, `${sNum(x)} · ${T(x.title)}`, T(x.goal), () => go("#/s/" + x.id)));
-  SESSIONS.forEach(x => (x.ch || []).forEach(c => add("c:" + c.id, "challenge", "flag", T(c.t), `${sNum(x)} · ${c.kind}`, () => go("#/s/" + x.id + "/c/" + c.id))));
-  AUDITS.forEach(x => { x._audit = true; add("au:" + x.id, "audit", x.icon, `${sNum(x)} · ${T(x.title)}`, T(x.goal), () => go("#/a/" + x.id)); });
+  SESSIONS.forEach(x => (x.ch || []).forEach(c => add("c:" + c.id, "challenge", "flag", T(c.t), `${sNum(x)} · ${kindName(c.kind)} · ${ctxName(c.ctx)} · WSTG-${c.wstg}`, () => go("#/s/" + x.id + "/c/" + c.id))));
+  AUDITS.forEach(x => { x._audit = true; add("au:" + x.id, "audit", x.icon, `${sNum(x)} · ${T(x.title)}`, T(x.goal), () => go("#/a/" + x.id));
+    (x.ch || []).forEach(c => add("c:" + c.id, "audit", "flag", T(c.t), `${sNum(x)} · ${kindName(c.kind)} · WSTG-${c.wstg}`, () => go("#/a/" + x.id + "/c/" + c.id))); });
   CONTEXTS.forEach(c => add("cx:" + c.id, "context", c.icon, T(c.n), c.ex, () => go("#/contextos", { hl: c.id })));
   Object.entries(RES).forEach(([k, r]) => add("r:" + k, "res", KIND_ICON[r.k] || "link", T(r.t), r.s, () => window.open(r.u, "_blank", "noopener")));
   Object.entries(WSTG_T).forEach(([k, w]) => add("w:" + k, "wstg", "shield-check", `WSTG-${k} · ${T(w.n)}`, "", () => go("#/wstg", { hl: k })));
@@ -60,7 +61,7 @@ function route() {
 let NAV_OPTS = {}, firstRender = true;
 function go(hash, opts = {}) { NAV_OPTS = opts; const cur = location.hash || "#/"; if (cur === hash) render(); else location.hash = hash; }
 addEventListener("hashchange", () => render());
-const UI = { sessFilter: "all", auditFilter: "all", resKind: "all", resQ: "", variant: {}, drafts: {} };
+const UI = { sessFilter: "all", auditFilter: "all", resKind: "all", resQ: "", variant: {}, drafts: {}, outTab: "page", last: {} };
 
 const meter = (p, label) => `<div class="meter ${p >= 1 ? "full" : ""}" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(p * 100)}" aria-label="${esc(label)}"><i data-sty="--p:${p.toFixed(3)}"></i></div>`;
 const shortDate = d => parseYmd(d).toLocaleDateString(locale(), { day: "numeric", month: "short" });
@@ -145,7 +146,7 @@ function viewSessions() {
   const list = SESSIONS.filter(x => f === "all" || sStat(x).st === f);
   return `${head("layers", tx("Contenido", "Content"), tx("Sesiones", "Sessions"), tx(`${SESSIONS.length} sesiones del concepto al nivel eWPT. Cada reto da flag de usuario y de root.`, `${SESSIONS.length} sessions from the idea to eWPT level. Each challenge has a user and a root flag.`))}
   ${ltabsHtml({ id: "sf", label: tx("Filtrar sesiones", "Filter sessions"), items: [["all", tx("Todas", "All"), String(SESSIONS.length)], ["doing", tx("En curso", "In progress"), String(SESSIONS.filter(x => sStat(x).st === "doing").length)], ["done", tx("Hechas", "Done"), String(SESSIONS.filter(x => sStat(x).st === "done").length)], ["todo", tx("Por hacer", "To do"), String(SESSIONS.filter(x => sStat(x).st === "todo").length)]], cur: f, act: "sess-filter" })}
-  <div class="cycle">${list.map(sessCard).join("") || `<p class="muted">${tx("Nada en este filtro.", "Nothing in this filter.")}</p>`}</div>`;
+  <div class="lt-card"><div class="cycle">${list.map(sessCard).join("") || `<p class="muted">${tx("Nada en este filtro.", "Nothing in this filter.")}</p>`}</div></div>`;
 }
 
 function viewAudits() {
@@ -157,7 +158,7 @@ function viewAudits() {
 function chRow(x, c, audit) {
   const f = flagsOf(c.id), href = audit ? `#/a/${x.id}/c/${c.id}` : `#/s/${x.id}/c/${c.id}`;
   const st = f.u && f.r ? "done" : (f.u || f.r) ? "doing" : "todo";
-  return `<a class="chrow ${st}" href="${href}"><span class="ch-ic">${ic(f.u && f.r ? "circle-check" : "flag")}</span><span class="grow"><b>${esc(T(c.t))}</b><span class="muted small">${kindName(c.kind)} · ${ctxName(c.ctx)} · WSTG-${c.wstg}</span></span><span class="flags-mini"><span class="${f.u ? "on" : ""}">U</span><span class="${f.r ? "on root" : "root"}">R</span></span></a>`;
+  return `<a class="chrow ${st}" href="${href}"><span class="ch-ic">${ic(f.u && f.r ? "circle-check" : "flag")}</span><span class="ch-t"><b>${esc(T(c.t))}</b><span class="muted small">${kindName(c.kind)} · ${ctxName(c.ctx)} · WSTG-${c.wstg} · ${tx("nivel", "level")} ${c.lvl}</span></span><span class="flags-mini" role="img" aria-label="${tx("Flag de usuario", "User flag")}: ${f.u ? tx("capturada", "captured") : tx("pendiente", "pending")} · Root: ${f.r ? tx("capturada", "captured") : tx("pendiente", "pending")}"><span class="${f.u ? "on" : ""}" aria-hidden="true">U</span><span class="${f.r ? "on root" : "root"}" aria-hidden="true">R</span></span></a>`;
 }
 
 function viewSession(id) {
@@ -177,11 +178,44 @@ function viewSession(id) {
     </div>
     <div class="stack">
       <section class="card" aria-labelledby="h-nt"><div class="h2row">${ic("notebook-pen")}<h2 id="h-nt">${tx("Notas", "Notes")}</h2><span class="grow"></span><span class="small faint" data-note-st></span></div>
-        <div class="notes"><textarea data-note="${x.id}" rows="8" placeholder="${tx("Apuntes de esta sesión…", "Notes for this session…")}">${esc(S.notes[x.id] || "")}</textarea></div>
+        <div class="notes"><textarea data-note="${x.id}" rows="8" aria-label="${tx("Notas de la sesión", "Session notes")}" placeholder="${tx("Apuntes de esta sesión…", "Notes for this session…")}">${esc(S.notes[x.id] || "")}</textarea></div>
       </section>
     </div>
   </div>
   <nav class="pager">${prev ? `<a class="btn btn-ghost" href="#/s/${prev.id}">${ic("chevron-left", "sm")}${sNum(prev)}</a>` : `<span></span>`}${next ? `<a class="btn" href="#/s/${next.id}">${sNum(next)}${ic("chevron-right", "sm")}</a>` : `<span></span>`}</nav>`;
+}
+
+/* Task Card (Pin UI) de la metodología: pasos marcables, progreso, estado derivado y plan. Se guarda en S.steps. */
+function auditState(x) {
+  const s = sStat(x), d = stepsDone(x.id).length, n = (x.steps || []).length;
+  if (s.st === "done") return { k: "done", tone: "green", label: tx("Hecha", "Done"), icon: "circle-check" };
+  if (s.d || d) return { k: "doing", tone: "amber", label: tx("En curso", "In progress"), icon: "activity" };
+  return { k: "todo", tone: "gray", label: tx("Pendiente", "Pending"), icon: "circle-dashed" };
+}
+function taskProgHtml(x) {
+  const d = stepsDone(x.id).length, n = (x.steps || []).length, p = n ? d / n : 0, all = n && d === n;
+  return `<span class="task-prog ${all ? "all" : ""}" data-task-prog role="img" aria-label="${tx(`${d} de ${n} pasos hechos`, `${d} of ${n} steps done`)}">${ic(all ? "circle-check" : "circle-dashed", "sm")}<b class="num" aria-hidden="true">${d} ${tx("de", "of")} ${n}</b><span class="task-bar" aria-hidden="true"><i data-sty="transform:scaleX(${p.toFixed(3)})"></i></span><span class="num" aria-hidden="true">${Math.round(p * 100)}%</span></span>`;
+}
+function taskFootHtml(x) {
+  const st = auditState(x), pl = planOf(x.id).filter(d => d >= ymd(new Date()))[0];
+  return `<div class="task-f" data-task-f><span class="lbl">${tx("Estado", "Status")}</span><span class="tpill tone-${st.tone}">${ic(st.icon, "xs")}<span class="tp-l">${st.label}</span></span>
+    <span class="lbl">${tx("Plan", "Plan")}</span>${pl ? `<span class="tpill tone-blue">${ic("calendar-days", "xs")}<span class="tp-l">${esc(shortDate(pl))}</span></span>` : `<button type="button" class="tpill tone-gray" data-act="plan-today" data-id="${x.id}">${ic("calendar-plus", "xs")}<span class="tp-l">${tx("Planificar hoy", "Plan for today")}</span></button>`}
+    <span class="grow"></span>${(x.wstg || []).map(wstgLink).join("")}</div>`;
+}
+function auditTaskHtml(x) {
+  const done = new Set(stepsDone(x.id));
+  return `<div class="task" data-task="${x.id}">
+    <div class="task-h"><div class="task-t h2row">${ic("list-checks")}<h2 id="h-st">${tx("Metodología", "Method")}</h2></div>${taskProgHtml(x)}</div>
+    <ul class="task-tree" aria-label="${tx("Pasos de la metodología", "Method steps")}">${(x.steps || []).map((t, i) => `<li><label class="tsub check"><input type="checkbox" data-step="${x.id}" data-i="${i}" ${done.has(i) ? "checked" : ""}><svg class="tring" viewBox="0 0 20 20" aria-hidden="true"><circle class="tr-bg" cx="10" cy="10" r="8.4"/><circle class="tr-fill" cx="10" cy="10" r="8.4" pathLength="1"/><path class="tr-tick" d="M6.4 10.3l2.4 2.4 4.8-5" pathLength="1"/></svg><span class="tsub-l"><span class="num faint">${i + 1}.</span> ${esc(T(t))}</span></label></li>`).join("")}</ul>
+    ${taskFootHtml(x)}
+  </div>`;
+}
+function refreshTask(id) {
+  const x = AUDITS.find(a => a.id === id), box = $(`[data-task="${id}"]`); if (!x || !box) return;
+  const tmp = document.createElement("div"); tmp.innerHTML = `${taskProgHtml(x)}${taskFootHtml(x)}`; applySty(tmp);
+  const [prog, foot] = tmp.children, op = $("[data-task-prog]", box), of = $("[data-task-f]", box);
+  if (op && prog) { const i = $(".task-bar i", op), ni = $(".task-bar i", prog); op.className = prog.className; op.setAttribute("aria-label", prog.getAttribute("aria-label")); op.querySelector(".ic").replaceWith(prog.querySelector(".ic")); $$(".num", op).forEach((el, k) => { el.textContent = $$(".num", prog)[k].textContent; }); if (i && ni) i.style.transform = ni.style.transform; }
+  if (of && foot) of.replaceWith(foot);
 }
 
 function viewAudit(id) {
@@ -190,12 +224,14 @@ function viewAudit(id) {
   const s = sStat(x);
   return `${head(x.icon, tx("Auditoría", "Audit"), esc(T(x.title)), esc(T(x.goal)))}
   <div class="split">
-    <section class="card" aria-labelledby="h-sc"><div class="h2row">${ic("target")}<h2 id="h-sc">${tx("Alcance", "Scope")}</h2></div><p>${esc(T(x.brief))}</p><div class="pills" data-sty="margin-top:10px">${(x.wstg || []).map(wstgLink).join("")}</div></section>
-    <section class="card" aria-labelledby="h-st"><div class="h2row">${ic("list-checks")}<h2 id="h-st">${tx("Metodología", "Method")}</h2></div><ol class="steps">${(x.steps || []).map(t => `<li>${esc(T(t))}</li>`).join("")}</ol></section>
-  </div>
-  <section class="card" data-sty="margin-top:14px" aria-labelledby="h-ch"><div class="h2row">${ic("flag")}<h2 id="h-ch">${tx("Tareas", "Tasks")}</h2><span class="num">${s.solved}/${s.total}</span></div>
-    <div class="chlist">${(x.ch || []).map(c => chRow(x, c, true)).join("")}</div>
-  </section>`;
+    <div class="stack">
+      <section class="card" aria-labelledby="h-sc"><div class="h2row">${ic("target")}<h2 id="h-sc">${tx("Alcance", "Scope")}</h2></div><p>${esc(T(x.brief))}</p></section>
+      <section class="card" aria-labelledby="h-ch"><div class="h2row">${ic("flag")}<h2 id="h-ch">${tx("Reto", "Challenge")}</h2><span class="grow"></span><span class="num">${s.solved}/${s.total}</span></div>
+        <div class="chlist">${(x.ch || []).map(c => chRow(x, c, true)).join("")}</div>
+      </section>
+    </div>
+    <section class="card task-card" aria-labelledby="h-st">${auditTaskHtml(x)}</section>
+  </div>`;
 }
 
 /* ---------- reto: laboratorio ---------- */
@@ -219,6 +255,7 @@ function fieldHint(c) {
     form: tx("Se envía por POST y se guarda o se devuelve en la respuesta.", "Sent by POST and saved or returned in the response."),
     qs: tx("Escribe pares nombre=valor separados por &.", "Write name=value pairs separated by &."),
     code: tx("JavaScript que se ejecuta dentro de la caja de arena.", "JavaScript that runs inside the sandbox."),
+    msg: tx("La página atacante lo manda tal cual con postMessage(mensaje, '*'): una cadena, sea texto, HTML o JSON.", "The attacker's page sends it as is with postMessage(message, '*'): a string, whether text, HTML or JSON."),
     csp: tx("Se aplica como <meta http-equiv=\"Content-Security-Policy\">.", "Applied as <meta http-equiv=\"Content-Security-Policy\">."),
   }[w] || "";
 }
@@ -245,7 +282,11 @@ function viewChallenge(sid, cid) {
         <button type="button" class="btn btn-ghost" data-act="hint" data-cid="${c.id}" ${hs >= hints.length ? "disabled" : ""}>${ic("lightbulb", "sm")}${tx("Pista", "Hint")} <span class="num">${hs}/${hints.length}</span></button>
         <button type="button" class="btn btn-ghost" data-act="show-ref" data-cid="${c.id}">${ic("eye", "sm")}${tx("Ver solución", "Show solution")}</button>
       </div>
-      <div class="sbx-wrap" id="sbx-host"><div class="sbx-ph muted">${ic("shield", "sm")}${tx("La página simulada aparece aquí, aislada en una caja de arena sin red.", "The simulated page appears here, isolated in a sandbox with no network.")}</div></div>
+      ${ltabsHtml({ id: "out", label: tx("Salida del laboratorio", "Lab output"), items: [{ v: "page", label: tx("Página", "Page"), icon: "app-window" }, { v: "src", label: tx("Respuesta HTML", "HTML response"), icon: "code" }], cur: UI.outTab, act: "out-tab" })}
+      <div class="lt-card out-card">
+        <div class="sbx-wrap" id="sbx-host" ${UI.outTab === "src" ? "hidden" : ""}><div class="sbx-ph muted">${ic("shield", "sm")}${tx("La página simulada aparece aquí, aislada en una caja de arena sin red.", "The simulated page appears here, isolated in a sandbox with no network.")}</div></div>
+        <div class="srcview" id="src-view" ${UI.outTab === "src" ? "" : "hidden"}>${srcViewHtml(c, k)}</div>
+      </div>
       <section class="console" aria-labelledby="h-con"><div class="h2row">${ic("terminal", "sm")}<h3 id="h-con" class="small">${tx("Consola de la caja", "Sandbox console")}</h3><span class="grow"></span><span class="faint small" id="run-st" role="status"></span></div>
         <pre class="clog mono" id="clog" tabindex="0">${tx("Aún no has lanzado nada.", "Nothing fired yet.")}</pre></section>
     </section>
@@ -274,6 +315,46 @@ function viewChallenge(sid, cid) {
   </div>`;
 }
 
+/* «Respuesta HTML»: lo que devolvió el servidor simulado (o la página que lee el JavaScript), con tu entrada resaltada.
+   Es lo que las auditorías piden mirar («localiza el canario en el código fuente») sin abrir las DevTools. */
+const reEsc = t => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+function srcNeedles(c, P) {
+  let l = [P];
+  if (c.field.where === "qs" || (c.field.where === "hash" && c.ctx === "audit")) { try { l = [...new URLSearchParams(P).values()]; } catch { l = [P]; } }
+  return [...new Set(l.map(v => String(v)).filter(v => v.trim().length >= 2))].slice(0, 8);
+}
+function srcHighlight(text, needles) {
+  const kind = new Map();
+  for (const n of needles) { if (!kind.has(n)) kind.set(n, "raw"); const e = F.html(n); if (e !== n && !kind.has(e)) kind.set(e, "enc"); }
+  const pats = [...kind.keys()].sort((a, b) => b.length - a.length);
+  if (!pats.length) return { html: esc(text), raw: 0, enc: 0 };
+  const re = new RegExp(pats.map(reEsc).join("|"), "g");
+  let out = "", last = 0, raw = 0, enc = 0;
+  for (const m of text.matchAll(re)) {
+    const t = kind.get(m[0]); if (t === "raw") raw++; else enc++;
+    out += esc(text.slice(last, m.index)) + `<mark class="hl-${t}">${esc(m[0])}</mark>`; last = m.index + m[0].length;
+  }
+  return { html: out + esc(text.slice(last)), raw, enc };
+}
+function srcViewHtml(c, k) {
+  const L0 = UI.last[c.id];
+  if (!L0 || L0.k !== k) return `<p class="muted small src-empty">${ic("code", "sm")} ${tx("Lanza una entrada (mejor un canario, como xss7q) y aquí verás la respuesta HTML con cada reflejo resaltado.", "Fire an input (ideally a canary such as xss7q) and the HTML response shows up here with every reflection highlighted.")}</p>`;
+  const pg = L0.pg, method = c.field.where === "form" ? "POST" : "GET";
+  const url = (pg.path || "/") + (pg.search ? "?" + pg.search : "") + (pg.hash ? "#" + pg.hash : "");
+  const text = (pg.csp ? `Content-Security-Policy: ${pg.csp}
+
+` : "") + String(pg.body || "").slice(0, 40000);
+  const h = srcHighlight(text, srcNeedles(c, L0.P));
+  const dom = c.kind === "dom" || c.field.where === "hash" || c.field.where === "search";
+  const verdict = h.raw ? tx(`${h.raw} reflejo${h.raw === 1 ? "" : "s"} sin codificar`, `${h.raw} unencoded reflection${h.raw === 1 ? "" : "s"}`)
+    : h.enc ? tx("Solo aparece codificada: ese contexto está protegido", "It only appears encoded: that context is protected")
+    : dom ? tx("Tu entrada no está en el HTML: la lee el JavaScript del cliente (sigue la fuente hasta el sumidero)", "Your input is not in the HTML: client JavaScript reads it (follow the source to the sink)")
+    : tx("Tu entrada no aparece literal: el filtro la transformó", "Your input does not appear verbatim: the filter transformed it");
+  return `<div class="src-req"><span class="pill mono">${method}</span><code class="mono">${esc(url)}</code>${pg.hash ? `<span class="small faint">${tx("(el fragmento # no viaja al servidor)", "(the # fragment never reaches the server)")}</span>` : ""}</div>
+    <pre class="code mono src-pre" tabindex="0" aria-label="${tx("Respuesta HTML", "HTML response")}">${h.html}</pre>
+    <p class="small src-legend"><span class="${h.raw ? "bad" : h.enc ? "ok" : "muted"}">${esc(verdict)}</span>${h.enc && h.raw ? ` · ${tx(`${h.enc} codificado${h.enc === 1 ? "" : "s"}`, `${h.enc} encoded`)}` : ""}<span class="grow"></span><mark class="hl-raw">${tx("tal cual", "verbatim")}</mark><mark class="hl-enc">${tx("codificada", "encoded")}</mark></p>`;
+}
+
 function logLine(hit) {
   if (hit.k === "call") return `✔ ${hit.fn}(${hit.arg ? JSON.stringify(hit.arg).slice(0, 80) : ""})  ← ${tx("ejecución", "execution")}`;
   if (hit.k === "legit") return `• ${tx("script legítimo", "legit script")}: ${hit.arg || "ok"}`;
@@ -289,6 +370,8 @@ async function runChallenge(cid) {
   let pg;
   try { pg = c.build(P, k); } catch (e) { toast(tx("No se pudo montar la página", "Could not build the page"), "triangle-alert"); return; }
   RUNNING = true;
+  UI.last[cid] = { pg, P, k };
+  const sv = $("#src-view"); if (sv) sv.innerHTML = srcViewHtml(c, k);
   const clog = $("#clog"), st = $("#run-st"), log = [];
   if (clog) clog.textContent = tx("Cargando la página…", "Loading the page…");
   if (st) st.textContent = tx("Ejecutando", "Running");
@@ -343,8 +426,8 @@ function resListHtml() {
 }
 function viewRes() {
   return `${head("library", tx("Referencias", "References"), tx("Recursos", "Resources"), tx("Enlaces comprobados (HTTP 200) a PortSwigger, OWASP, MDN y el recurso del curso.", "Verified links (HTTP 200) to PortSwigger, OWASP, MDN and the course resource."))}
-  ${ltabsHtml({ id: "rk", label: tx("Tipo", "Kind"), items: [["all", tx("Todos", "All")], ["course", tx("Cursos", "Courses")], ["doc", tx("Docs", "Docs")], ["tool", tx("Herramientas", "Tools")], ["lab", tx("Labs", "Labs")], ["wstg", "WSTG"], ["src", tx("Código", "Source")]], cur: UI.resKind, act: "res-kind" })}
-  <div class="card"><input class="input" id="res-q" value="${esc(UI.resQ)}" placeholder="${tx("Filtrar recursos…", "Filter resources…")}" aria-label="${tx("Filtrar", "Filter")}"><div id="res-list" data-sty="margin-top:12px">${resListHtml()}</div></div>`;
+  ${ltabsHtml({ id: "rk", label: tx("Tipo", "Kind"), items: [["all", tx("Todos", "All")], ["course", tx("Cursos", "Courses")], ["doc", tx("Docs", "Docs")], ["tool", tx("Herramientas", "Tools")], ["wstg", "WSTG"], ["src", tx("Código", "Source")]].map(([v, l]) => [v, l, String(Object.values(RES).filter(r => v === "all" || r.k === v).length)]).filter(it => +it[2] > 0), cur: UI.resKind, act: "res-kind" })}
+  <div class="lt-card"><input class="input" id="res-q" type="search" value="${esc(UI.resQ)}" placeholder="${tx("Filtrar recursos…", "Filter resources…")}" aria-label="${tx("Filtrar", "Filter")}"><div id="res-list" data-sty="margin-top:12px">${resListHtml()}</div></div>`;
 }
 function viewWstg() {
   const cov = wstgCov();
@@ -405,13 +488,12 @@ function shellHtml() {
       <a class="brand" href="#/"><span class="logo">${ic("bug")}</span><span><b>XSS Lab</b><small>${tx("Estudio · eWPT", "Study · eWPT")}</small></span></a>
       <nav class="nav" id="nav" aria-label="${tx("Secciones", "Sections")}"></nav>
       <div class="side-foot">
-        <div class="xp-pill"><span class="av" aria-hidden="true">YR</span><span class="grow"><b class="num">${t.xp} XP</b><span class="faint small">${esc(T(t.lvl.name))}</span>${meter(t.lvl.pct, "XP")}</span></div>
-        <div class="me"><span class="grow">Yoandy Ramírez<br><span class="faint small">Huelva, España</span></span></div>
+        <div class="xp-pill"><span class="av" aria-hidden="true">YR</span><span class="xp-t"><span class="xp-l"><b class="num">${t.xp} XP</b><span class="faint small xp-lv">${esc(T(t.lvl.name))}</span></span>${meter(t.lvl.pct, tx("Progreso hasta el siguiente rango", "Progress to the next rank"))}<span class="faint small xp-me">Yoandy Ramírez · Huelva</span></span></div>
       </div>
     </div></aside>
     <div class="col">
       <header class="top"><div class="top-in">
-        <a class="mtop" href="#/"><span class="logo">${ic("bug", "sm")}</span>XSS Lab</a>
+        <a class="mtop" href="#/"><span class="logo">${ic("bug", "sm")}</span><span class="mt">XSS Lab</span></a>
         <nav class="crumbs" id="crumbs" aria-label="${tx("Ruta", "Breadcrumb")}"></nav>
         <span class="saved" id="saved" role="status"></span>
         <div class="tacts">
@@ -433,7 +515,7 @@ function refreshShell() {
   $("#nav").innerHTML = navHtml(); $("#crumbs").innerHTML = crumbs();
   const ab = $("[data-about-btn]"); if (r.name === "about") ab.setAttribute("aria-current", "page"); else ab.removeAttribute("aria-current");
   $("#tabbar").innerHTML = PAGES.filter(p => p.tab !== false).slice(0, 5).map(p => `<a href="${p.hash}" ${r.name === p.id || (p.id === "sessions" && (r.name === "session" || (r.name === "challenge" && !r.audit))) || (p.id === "audits" && (r.name === "audit" || r.audit)) ? 'aria-current="page"' : ""}>${ic(p.icon)}<span>${p.label()}</span></a>`).join("");
-  const t = totals(), xp = $(".xp-pill"); if (xp) { xp.querySelector("b.num").textContent = `${t.xp} XP`; xp.querySelector(".faint").textContent = T(t.lvl.name); const m = xp.querySelector(".meter"); if (m) { m.setAttribute("aria-valuenow", String(Math.round(t.lvl.pct * 100))); m.querySelector("i").style.setProperty("--p", t.lvl.pct.toFixed(3)); } }
+  const t = totals(), xp = $(".xp-pill"); if (xp) { xp.querySelector("b.num").textContent = `${t.xp} XP`; xp.querySelector(".xp-lv").textContent = T(t.lvl.name); const m = xp.querySelector(".meter"); if (m) { m.setAttribute("aria-valuenow", String(Math.round(t.lvl.pct * 100))); m.querySelector("i").style.setProperty("--p", t.lvl.pct.toFixed(3)); } }
   setSave();
 }
 function render({ keepScroll = false } = {}) {
@@ -487,7 +569,9 @@ document.addEventListener("click", e => {
   else if (a === "reset") resetAll();
   else if (a === "pick-data") pickData(b);
   else if (a === "sess-filter") { UI.sessFilter = b.dataset.v; render({ keepScroll: true }); }
-  else if (a === "res-kind") { UI.resKind = b.dataset.v; render({ keepScroll: true }); }
+  else if (a === "res-kind") { UI.resKind = b.dataset.v; ltSelect(b); const box = $("#res-list"); if (box) box.innerHTML = resListHtml(); }
+  else if (a === "out-tab") { UI.outTab = b.dataset.v; ltSelect(b); const h = $("#sbx-host"), sv = $("#src-view"); if (h) h.hidden = UI.outTab === "src"; if (sv) sv.hidden = UI.outTab !== "src"; }
+  else if (a === "plan-today") { const id = b.dataset.id, d = ymd(new Date()); if (!(S.plan[d] || []).includes(id)) (S.plan[d] = S.plan[d] || []).push(id); save(); refreshTask(id); toast(tx("Planificada para hoy", "Planned for today"), "calendar-plus"); }
   else if (a === "variant") { const ta = $("#payload"); if (ta) UI.drafts[b.dataset.cid + ":" + variantOf(b.dataset.cid)] = ta.value; UI.variant[b.dataset.cid] = b.dataset.v; render({ keepScroll: true }); }
   else if (a === "help") openHelp();
   else if (a === "run-ch") runChallenge(b.dataset.cid);
@@ -512,6 +596,10 @@ document.addEventListener("input", e => {
   }
   if (t.id === "res-q") { UI.resQ = t.value; const box = $("#res-list"); if (box) box.innerHTML = resListHtml(); }
   if (t.id === "payload") UI.drafts[t.dataset.cid + ":" + variantOf(t.dataset.cid)] = t.value;
+});
+document.addEventListener("change", e => {
+  const t = e.target; if (!t.matches?.("[data-step]")) return;
+  toggleStep(t.dataset.step, +t.dataset.i, t.checked); refreshTask(t.dataset.step); refreshShell();
 });
 let noteTimer;
 document.addEventListener("keydown", e => {

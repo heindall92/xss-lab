@@ -1,0 +1,30 @@
+// XSS Lab · modelo de estado (sin navegador): lo que se guarda, lo que se importa y lo que se descarta.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const rd = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
+const ymd = d => d.toISOString().slice(0, 10);
+const M = new Function('ymd', 'const F = {}; ' + rd('src/data.js') + '\n' + rd('src/state.js') + '\nindexChallenges(); return { cleanState, emptyState, ALL_CH, AUDITS, SESSIONS, xpOf, XP_MAX };')(ymd);
+
+test('cleanState conserva las notas de sesión y de auditoría, no solo las de reto', () => {
+  const s = M.cleanState({ notes: { s05: 'fuente → sumidero', a01: 'canarios', 's01-buscar': 'ok', inventado: 'fuera' } });
+  assert.deepEqual(Object.keys(s.notes).sort(), ['a01', 's01-buscar', 's05']);
+});
+
+test('cleanState valida los pasos de la Task Card de auditoría', () => {
+  const s = M.cleanState({ steps: { a01: [0, 2, 2, 99, -1, 'x', 1.5], s01: [0], nada: [1] } });
+  assert.deepEqual(s.steps, { a01: [0, 2] });
+  assert.deepEqual(M.emptyState().steps, {});
+});
+
+test('cleanState acepta auditorías en el plan y descarta ids desconocidos', () => {
+  const s = M.cleanState({ plan: { '2026-12-06': ['a02', 's01', 'zzz'], 'no-fecha': ['s01'] } });
+  assert.deepEqual(s.plan, { '2026-12-06': ['a02', 's01'] });
+});
+
+test('XP: 27 retos y la XP máxima cuadra con los niveles', () => {
+  assert.equal(M.ALL_CH.length, 27);
+  const max = M.ALL_CH.reduce((a, c) => a + (5 + 5 * c.lvl) + (10 + 10 * c.lvl), 0);
+  assert.equal(M.XP_MAX(), max);
+});

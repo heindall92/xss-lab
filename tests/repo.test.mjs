@@ -37,3 +37,12 @@ test('sin restos de ZAP Lab y con la licencia propietaria', () => {
   assert.match(rd('LICENSE'), /^XSS Lab · Licencia propietaria/);
   assert.match(rd('LICENSE'), /XSS Lab · Proprietary licence/);
 });
+
+test('el comprobador de enlaces detecta redirecciones blandas a la portada', async () => {
+  const { softRedirect } = await import('../scripts/links.mjs');
+  const deep = 'https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Security_Testing/11-Client-side_Testing/';
+  assert.equal(softRedirect(deep, 'https://wstg.owasp.org/'), true);
+  assert.equal(softRedirect(deep, deep), false);
+  assert.equal(softRedirect('https://wstg.owasp.org/v4.2/a/b/', 'https://wstg.owasp.org/v4.2/a/b/c/'), false);
+  assert.equal(softRedirect('https://portswigger.net/', 'https://portswigger.net/web-security'), false);
+});

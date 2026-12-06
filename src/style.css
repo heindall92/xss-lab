@@ -87,7 +87,7 @@ kbd { display: inline-grid; place-items: center; min-width: 22px; height: 22px; 
 .side-in { display: flex; flex-direction: column; height: 100%; background: var(--side); border-radius: var(--r-panel); box-shadow: var(--sh-panel); overflow: hidden; }
 .brand { display: flex; align-items: center; gap: 11px; padding: 18px 18px 14px; color: var(--ink); text-decoration: none; }
 .logo { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; background: var(--accent); color: var(--accent-ink); box-shadow: var(--sh-raise); }
-.brand b { display: block; font-size: 1.0625rem; letter-spacing: -.02em; }
+.brand b { display: block; font-size: 1.0625rem; letter-spacing: -.02em; white-space: nowrap; }
 .brand small { display: block; font: 600 .66rem/1.2 var(--font-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--ink-3); }
 .nav { flex: 1; overflow-y: auto; padding: 4px 10px 12px; scrollbar-width: thin; }
 .nav-h { margin: 14px 10px 6px; font: 600 .68rem/1 var(--font-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--ink-3); }
@@ -217,9 +217,6 @@ a.pill:hover { background: var(--surface-3); color: var(--ink); }
 .rowi .tx b { display: block; font-weight: 550; font-size: .875rem; }
 .rowi .tx span { font-size: .78rem; color: var(--ink-3); }
 .rowi .ico { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: var(--surface-2); color: var(--accent); flex: none; }
-.cov { display: grid; grid-template-columns: 86px minmax(0, 1fr) 52px; gap: 12px; align-items: center; padding: 8px 4px; }
-.cov a { font: 600 .78rem/1 var(--font-mono); text-decoration: none; }
-.cov .nm { font-size: .8rem; color: var(--ink-3); }
 
 /* ---------- sesión ---------- */
 .facts { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -277,12 +274,18 @@ dialog.dlg::backdrop { background: var(--veil); -webkit-backdrop-filter: blur(4p
 .dlg-f { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px 18px; }
 .dlg.sm { width: min(440px, calc(100% - 24px)); }
 
-/* ---------- toasts ---------- */
-#toasts { position: fixed; right: 18px; bottom: 18px; z-index: 90; display: grid; gap: 8px; }
-.toast { display: flex; align-items: center; gap: 10px; min-width: 240px; max-width: 360px; padding: 12px 14px; border-radius: 14px; background: var(--glass-thick); color: var(--ink); box-shadow: var(--sh-overlay); font-size: .85rem; animation: toast-in .4s ease; }
-.toast .ic { color: var(--accent); }
-.toast.out { opacity: 0; transform: translateY(8px); transition: opacity .2s ease, transform .2s ease; }
-@keyframes toast-in { from { opacity: 0; transform: translateY(10px); } }
+/* ---------- toasts apilados (patrón Sonner): ver toast() en core.js ---------- */
+#toasts { position: fixed; right: 18px; bottom: 18px; z-index: 90; width: min(360px, calc(100vw - 36px)); height: var(--stack-h, 0px); transition: height .4s ease; }
+#toasts:empty { pointer-events: none; }
+.toast { position: absolute; right: 0; bottom: 0; width: 100%; display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 14px; background: var(--glass-thick); color: var(--ink); box-shadow: var(--sh-overlay); font-size: .85rem; touch-action: pan-y; user-select: none; cursor: default;
+  transform-origin: 50% 100%; transform: translate(var(--dx, 0px), var(--ty, 0px)) scale(var(--sc, 1)); transition: transform .4s ease, opacity .4s ease; }
+.toast .ic { color: var(--accent); flex: none; }
+.toast span { min-width: 0; overflow-wrap: anywhere; }
+.toast.enter { opacity: 0; transform: translate(0, 100%) scale(1); }
+.toast.out { opacity: 0; transform: translate(var(--dx, 0px), calc(var(--ty, 0px) + 14px)) scale(var(--sc, 1)); transition-duration: .25s; pointer-events: none; }
+.toast.hidden { opacity: 0; pointer-events: none; }
+.toast.drag { transition: none; }
+@media (prefers-reduced-motion: reduce) { #toasts, .toast { transition: opacity .2s ease !important; } .toast.enter, .toast.out { transform: translate(0, var(--ty, 0px)) scale(var(--sc, 1)); } }
 
 /* ---------- Acerca de (como en Megalodon y WSTG Auditor) ---------- */
 .iconbtn[aria-current="page"] { background: var(--accent-soft); color: var(--ink); }
@@ -331,7 +334,7 @@ dialog.dlg::backdrop { background: var(--veil); -webkit-backdrop-filter: blur(4p
   .side { display: none; }
   .top { padding: 8px 10px 0; }
   .crumbs, .saved .t { display: none; }
-  .mtop { display: flex; align-items: center; gap: 9px; color: var(--ink); text-decoration: none; font-weight: 700; letter-spacing: -.02em; }
+  .mtop { display: flex; align-items: center; gap: 9px; color: var(--ink); text-decoration: none; font-weight: 700; letter-spacing: -.02em; white-space: nowrap; flex-shrink: 0; }
   .mtop .logo { width: 30px; height: 30px; border-radius: 9px; }
   .search-pill { min-width: 0; width: 36px; padding: 0; justify-content: center; }
   .search-pill .t, .search-pill kbd { display: none; }
@@ -343,9 +346,7 @@ dialog.dlg::backdrop { background: var(--veil); -webkit-backdrop-filter: blur(4p
   .tabbar a, .tabbar button { display: grid; justify-items: center; gap: 2px; padding: 6px 2px; border: 0; border-radius: 14px; background: transparent; color: var(--ink-3); font-size: .66rem; font-weight: 600; text-decoration: none; }
   .tabbar [aria-current="page"] { color: var(--ink); background: var(--accent-soft); }
   .tabbar [aria-current="page"] .ic { color: var(--accent); }
-  #toasts { left: 12px; right: 12px; bottom: 90px; }
-  .toast { max-width: none; }
-  .cov { grid-template-columns: 70px minmax(0, 1fr) 44px; }
+  #toasts { left: 12px; right: 12px; width: auto; bottom: calc(86px + env(safe-area-inset-bottom)); }
   .tbl thead { display: none; }
   .tbl, .tbl tbody, .tbl tr, .tbl td { display: block; width: 100%; }
   .tbl tr { padding: 8px 0; } .tbl td { padding: 4px 12px; background: none !important; }
@@ -430,7 +431,7 @@ iframe.sbx { display: block; width: 100%; height: 320px; border: 0; background: 
 .xp-pill .meter { margin-top: 4px; }
 .hints { margin: 0; padding-left: 1.1rem; display: grid; gap: 6px; }
 .soft { box-shadow: none; background: var(--surface-2); }
-.cov { list-style: none; padding: 0; margin: 0 0 10px; display: grid; gap: 6px; }
+.cov { list-style: none; padding: 0; margin: 0 0 10px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .cov li { display: flex; gap: 8px; align-items: baseline; }
 .wlist { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
 .set-row { display: flex; gap: 16px; align-items: center; justify-content: space-between; padding: 12px 0; }
@@ -480,3 +481,64 @@ iframe.sbx { height: 300px; }
 .modal .steps { margin-bottom: 6px; }
 .modal h3 { margin: 16px 0 8px; }
 @media (max-width: 600px) { iframe.sbx { height: 340px; } .row-actions .btn { flex: 1 1 auto; justify-content: center; } }
+
+/* ---------- v1.1 · pulido (ver docs/DISENO.md) ---------- */
+/* Barra lateral: rango y autor en una sola tarjeta (deja sitio a las tres auditorías) y degradado que avisa de que la lista sigue. */
+.xp-pill { margin-bottom: 0; align-items: flex-start; }
+.xp-pill .av { display: grid; place-items: center; width: 34px; height: 34px; flex: none; border-radius: 11px; background: var(--accent-soft); color: var(--accent); font: 700 .75rem/1 var(--font-mono); letter-spacing: .02em; }
+.xp-t { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.xp-l { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.xp-l .xp-lv { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.xp-me { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nav { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent); padding-bottom: 28px; }
+/* Filas de reto: título y metadatos en dos líneas (antes se pegaban: «Hola por el hashDOM · …»). */
+.ch-t { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.ch-t b { font-weight: 600; overflow-wrap: anywhere; }
+.ch-ic, .flags-mini { flex: none; }
+/* Liquid Tabs sobre su tarjeta: Sesiones, Recursos y la salida del laboratorio. */
+.lt-card .cycle .sesc { background: var(--surface-2); box-shadow: none; }
+.lt-card #res-list { margin-top: 0 !important; }
+.lab-main .ltabs { margin-top: 2px; }
+.lab-main .lt-card { padding: 10px; background: var(--surface-2); box-shadow: none; }
+.lab-main .lt-panel, .lab-main .lt-blob { background: var(--surface-2); }
+.out-card .sbx-wrap { box-shadow: none; background: var(--surface); }
+.srcview { display: grid; gap: 8px; }
+.src-req { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.src-req code { min-width: 0; overflow-wrap: anywhere; font-size: .78rem; color: var(--ink); }
+.src-pre { max-height: 300px; margin: 0; background: var(--surface); word-break: break-all; line-height: 1.6; }
+.src-pre mark { border-radius: 4px; padding: 0 2px; color: inherit; }
+mark.hl-raw { background: var(--bad-soft); box-shadow: inset 0 -2px 0 var(--bad); color: var(--ink); }
+mark.hl-enc { background: var(--ok-soft); box-shadow: inset 0 -2px 0 var(--ok); color: var(--ink); }
+.src-legend { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.src-legend .bad { color: var(--bad); font-weight: 600; } .src-legend .ok { color: var(--ok); font-weight: 600; }
+.src-legend mark { font-size: .72rem; padding: 1px 6px; border-radius: 6px; }
+.src-empty { display: flex; gap: 8px; align-items: center; padding: 24px 12px; justify-content: center; text-align: center; }
+/* Cabecera del laboratorio: el selector Usuario/Root nunca se parte en dos líneas. */
+.lab-main > .h2row { flex-wrap: wrap; row-gap: 8px; }
+.lab-main .seg { flex-wrap: nowrap; }
+/* Task Card de la auditoría */
+.task .h2row { margin: 0; }
+.task-tree li + li { margin-top: 2px; }
+.tsub.check { gap: 10px; }
+.tsub-l { font-size: .9rem; line-height: 1.45; }
+.tsub-l .num { margin-right: 2px; }
+.task-f { padding-top: 4px; row-gap: 10px; }
+.task-f .lbl { font-size: .66rem; }
+button.tpill { border: 0; cursor: pointer; transition: transform .16s var(--ease-out); }
+button.tpill:active { transform: scale(.96); }
+.tpill .ic { width: 13px; height: 13px; }
+/* Pulsables que faltaban (feedback inmediato al pulsar) */
+.lt-bar .lt-tab:active, .sc-row:active, .cal-grid .cal-d:active { transform: scale(.97); }
+.lt-bar .lt-tab, .cal-grid .cal-d { transition: color .2s ease, background-color .2s ease, transform .16s var(--ease-out); }
+@media (max-width: 600px) {
+  .lab-main > .h2row .seg { width: 100%; } .lab-main > .h2row .seg button { flex: 1; justify-content: center; }
+  .src-pre { max-height: 260px; font-size: .72rem; }
+}
+.task-card > .task { background: transparent; padding: 0; }
+.task-card { align-self: start; }
+
+/* Barra superior en móvil: a 320–480px no caben marca + estado + 4 controles. El nombre se oculta visualmente
+   (el héroe ya lo muestra y el enlace conserva su nombre accesible) y, por debajo de 360px, «Acerca de» sale de la
+   barra: sigue a un toque desde Ayuda y Ajustes. Antes los últimos iconos quedaban recortados sin aviso. */
+@media (max-width: 480px) { .mtop .mt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
+@media (max-width: 360px) { [data-about-btn] { display: none; } }

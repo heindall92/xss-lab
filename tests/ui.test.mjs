@@ -1,0 +1,178 @@
+// XSS Lab · pruebas de interfaz (v1.1): regresiones de los fallos corregidos y de los componentes nuevos.
+// Cada prueba nace de un fallo visto en la auditoría: pestañas vacías, notas que se perdían, filas pegadas, desbordes en móvil…
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { serve, launch, open, go, VIEWS } from './_browser.mjs';
+
+let srv, base, browser;
+before(async () => { ({ srv, url: base } = await serve()); browser = await launch(); });
+after(async () => { await browser?.close(); srv?.close(); });
+
+async function fire(page, payload) {
+  await page.fill('#payload', payload);
+  await page.click('[data-act="run-ch"]');
+  await page.waitForFunction(() => /Resuelto|Sin flag|Solved|No flag/.test(document.querySelector('#run-st')?.textContent || ''), null, { timeout: 8000 });
+}
+
+test('Liquid Tabs: las pestañas de Sesiones y Recursos tienen texto, valor y filtran', async () => {
+  const { ctx, page, appErrors } = await open(browser, base);
+  await go(page, '#/sesiones');
+  const tabs = await page.$$eval('.lt-tab', els => els.map(e => ({ v: e.dataset.v, t: e.textContent.trim() })));
+  assert.deepEqual(tabs.map(t => t.v), ['all', 'doing', 'done', 'todo']);
+  assert.ok(tabs.every(t => t.t.length > 1), 'cada pestaña tiene etiqueta visible');
+  await page.click('.lt-tab[data-v="done"]');
+  await page.waitForFunction(() => document.querySelector('.lt-tab[data-v="done"]').getAttribute('aria-pressed') === 'true');
+  assert.equal(await page.$$eval('.lt-card .sesc', l => l.length), 0, 'sin sesiones hechas al empezar');
+  await go(page, '#/recursos');
+  const all = await page.$$eval('#res-list .lk', l => l.length);
+  await page.click('.lt-tab[data-v="tool"]');
+  const tools = await page.$$eval('#res-list .lk', l => l.length);
+  assert.ok(tools > 0 && tools < all, `el filtro reduce la lista (${tools} de ${all})`);
+  assert.equal(await page.$$eval('.lt-tab', els => els.filter(e => e.dataset.v === 'undefined').length), 0);
+  assert.deepEqual(await appErrors(), []);
+  await ctx.close();
+});
+
+test('Respuesta HTML: resalta cada reflejo, distingue codificado y explica el DOM XSS', async () => {
+  const { ctx, page, appErrors } = await open(browser, base);
+  await go(page, '#/a/a01/c/a01-catalogo');
+  await fire(page, 'q=xq1&orden=xo2&vista=xv3');
+  await page.click('[data-act="out-tab"][data-v="src"]');
+  assert.equal(await page.isHidden('#sbx-host'), true, 'la pestaña oculta la página');
+  const raw = await page.$$eval('#src-view .src-pre mark.hl-raw', m => m.map(x => x.textContent).sort());
+  assert.deepEqual(raw, ['xo2', 'xq1', 'xv3'], 'los tres canarios aparecen resaltados');
+  assert.match(await page.textContent('#src-view .src-req'), /GET\s*\/catalogo\?q=xq1/);
+  // Root de s02-titulo: < y " salen codificados → marca «codificada»
+  await go(page, '#/s/s02/c/s02-titulo');
+  await page.click('[data-act="variant"][data-v="r"]');
+  await fire(page, '<b>');
+  assert.ok(await page.$('#src-view mark.hl-enc'), 'la entrada codificada se marca como tal');
+  assert.match(await page.textContent('#src-view .src-legend'), /codificada/);
+  // DOM XSS por el fragmento: la entrada no está en el HTML y la vista lo explica
+  await go(page, '#/s/s05/c/s05-hash');
+  await fire(page, 'canario77');
+  assert.match(await page.textContent('#src-view .src-legend'), /JavaScript del cliente/);
+  assert.match(await page.textContent('#src-view .src-req'), /no viaja al servidor/);
+  assert.deepEqual(await appErrors(), []);
+  await ctx.close();
+});
+
+test('Task Card de auditoría: marca pasos, guarda, sobrevive a la recarga y planifica', async () => {
+  const { ctx, page, appErrors } = await open(browser, base);
+  await go(page, '#/a/a02');
+  assert.match(await page.textContent('[data-task-prog]'), /0 de 4/);
+  await page.click('label.tsub >> nth=0'); await page.click('label.tsub >> nth=2');
+  await page.waitForFunction(() => /2 de 4/.test(document.querySelector('[data-task-prog]').textContent));
+  assert.match(await page.textContent('[data-task-f]'), /En curso/);
+  await page.click('[data-act="plan-today"]');
+  await page.waitForSelector('[data-task-f] .tone-blue');
+  await page.reload(); await page.waitForSelector('[data-task]');
+  assert.deepEqual(await page.$$eval('[data-step]', l => l.map(i => i.checked)), [true, false, true, false]);
+  await go(page, '#/');
+  assert.ok(await page.$('.cal-ev a[href="#/a/a02"]'), 'la auditoría aparece en la agenda de hoy');
+  assert.match(await page.textContent('[data-cal-status]'), /A02/);
+  assert.deepEqual(await appErrors(), []);
+  await ctx.close();
+});
+
+test('el calendario planifica auditorías desde su selector', async () => {
+  const { ctx, page, appErrors } = await open(browser, base);
+  await page.selectOption('#plan-in', 'a03');
+  await page.click('[data-cal-add] button[type="submit"]');
+  await page.waitForSelector('.cal-ev a[href="#/a/a03"]');
+  const plan = await page.evaluate(() => JSON.parse(localStorage.getItem('xsslab:v1')).plan);
+  assert.ok(Object.values(plan).some(l => l.includes('a03')));
+  assert.deepEqual(await appErrors(), []);
+  await ctx.close();
+});
+
+test('las notas de sesión sobreviven a la recarga (antes cleanState las descartaba)', async () => {
+  const { ctx, page } = await open(browser, base);
+  await go(page, '#/s/s03');
+  await page.fill('textarea[data-note="s03"]', 'Cerrar la cadena con comilla y comentar el resto');
+  await page.waitForFunction(() => /guardada/.test(document.querySelector('[data-note-st]').textContent));
+  await page.reload(); await page.waitForSelector('textarea[data-note="s03"]');
+  assert.equal(await page.inputValue('textarea[data-note="s03"]'), 'Cerrar la cadena con comilla y comentar el resto');
+  await ctx.close();
+});
+
+test('toasts apilados: como mucho 3 visibles y se pueden descartar deslizando', async () => {
+  const { ctx, page } = await open(browser, base, { reduced: false });
+  await page.evaluate(() => { for (let i = 1; i <= 5; i++) toast('Aviso ' + i, 'info'); });
+  await page.waitForTimeout(450);
+  const vis = await page.$$eval('#toasts .toast:not(.out):not(.hidden)', l => l.length);
+  assert.equal(vis, 3, 'tres visibles en la pila');
+  assert.equal(await page.$$eval('#toasts .toast:not(.hidden)', l => l.at(-1).textContent), 'Aviso 5', 'la más nueva delante');
+  const box = await page.locator('#toasts .toast').last().boundingBox();
+  await page.mouse.move(box.x + 20, box.y + box.height / 2); await page.mouse.down();
+  await page.mouse.move(box.x + 200, box.y + box.height / 2, { steps: 4 }); await page.mouse.up();
+  await page.waitForFunction(() => ![...document.querySelectorAll('#toasts .toast')].some(t => t.textContent === 'Aviso 5'), null, { timeout: 3000 });
+  await ctx.close();
+});
+
+test('sin desbordes horizontales en móvil (390 px) ni en escritorio', async () => {
+  for (const [width, height] of [[390, 844], [1440, 900]]) {
+    const { ctx, page } = await open(browser, base, { width, height });
+    for (const h of [...VIEWS.map(v => v[0]), '#/s/s05/c/s05-mensaje', '#/a/a01/c/a01-catalogo']) {
+      await go(page, h);
+      const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+      assert.ok(over <= 1, `${h} a ${width}px desborda ${over}px`);
+    }
+    await ctx.close();
+  }
+});
+
+test('el selector Usuario/Root no se parte en móvil y las filas de reto separan título y metadatos', async () => {
+  const { ctx, page } = await open(browser, base, { width: 390, height: 844 });
+  await go(page, '#/s/s03/c/s03-cadena');
+  const tops = await page.$$eval('.lab-main .seg button', l => l.map(b => Math.round(b.getBoundingClientRect().top)));
+  assert.equal(new Set(tops).size, 1, 'los dos botones en la misma línea');
+  await go(page, '#/s/s05');
+  const r = await page.$eval('.chrow .ch-t', el => { const [b, m] = el.children; return b.getBoundingClientRect().bottom <= m.getBoundingClientRect().top + 1; });
+  assert.ok(r, 'los metadatos van debajo del título');
+  await ctx.close();
+});
+
+test('la barra superior cabe entera de 320 a 480 px: ningún control queda recortado', async () => {
+  for (const width of [320, 360, 390, 480]) {
+    const { ctx, page } = await open(browser, base, { width, height: 800 });
+    await go(page, '#/');
+    const cut = await page.evaluate(() => {
+      const box = document.querySelector('.top-in').getBoundingClientRect();
+      return [...document.querySelectorAll('.top-in a, .top-in button, .top-in .saved')].filter(e => e.offsetParent)
+        .filter(e => { const r = e.getBoundingClientRect(); return r.width && (r.right > box.right + 0.5 || r.left < box.left - 0.5); })
+        .map(e => e.getAttribute('aria-label') || e.className);
+    });
+    assert.deepEqual(cut, [], `a ${width}px quedan fuera: ${cut.join(', ')}`);
+    assert.equal(await page.$eval('.mtop', a => a.textContent.trim()), 'XSS Lab', 'la marca conserva su nombre accesible');
+    await ctx.close();
+  }
+});
+
+test('con teclado las pestañas saltan sin animar; con ratón se animan', async () => {
+  const { ctx, page } = await open(browser, base, { reduced: false });
+  await go(page, '#/recursos');
+  const gap = () => page.evaluate(() => {
+    const r = document.querySelector('.ltabs'), b = r.querySelector('.lt-blob').getBoundingClientRect(), t = r.querySelector('.lt-tab[aria-pressed="true"]').getBoundingClientRect();
+    return Math.abs(b.left - t.left) + Math.abs(b.right - t.right);
+  });
+  await page.focus('.ltabs .lt-tab[aria-pressed="true"]');
+  await page.keyboard.press('ArrowRight');
+  assert.ok(await gap() < 1, 'con flechas la píldora llega al instante');
+  await page.click('.ltabs .lt-tab:last-child');
+  assert.ok(await gap() > 1, 'con ratón la píldora viaja');
+  await ctx.close();
+});
+
+test('Respuesta HTML pinta el payload como texto en la app: nunca se ejecuta fuera de la caja', async () => {
+  const { ctx, page, appErrors } = await open(browser, base);
+  await go(page, '#/s/s01/c/s01-buscar');
+  await fire(page, '<img src=x id=pwn onerror="window.__pwn=1"><svg onload="window.__pwn=2">');
+  await page.click('[data-act="out-tab"][data-v="src"]');
+  await page.waitForTimeout(300);
+  assert.equal(await page.evaluate(() => window.__pwn), undefined, 'el código no corre en el origen de la app');
+  assert.equal(await page.$('#src-view img, #src-view svg:not(.ic), #pwn'), null, 'no se crean elementos a partir del payload');
+  assert.match(await page.textContent('#src-view .src-pre'), /<img src=x id=pwn onerror=/);
+  assert.deepEqual(await appErrors(), []);
+  await ctx.close();
+});

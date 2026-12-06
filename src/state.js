@@ -3,7 +3,7 @@
 "use strict";
 let S, saveOk = true;
 const POINTS = { u: 10, r: 20 };
-const emptyState = () => ({ v: 1, flags: {}, hints: {}, notes: {}, plan: {}, log: [], updated: 0 });
+const emptyState = () => ({ v: 1, flags: {}, hints: {}, notes: {}, plan: {}, steps: {}, log: [], updated: 0 });
 
 /* Todos los retos: los de las sesiones guiadas y los de Auditoría, en un único índice. */
 const ALL_CH = [];
@@ -25,7 +25,14 @@ function cleanState(raw) {
     if (o.u || o.r) s.flags[id] = o;
   }
   if (raw.hints && typeof raw.hints === "object") for (const [id, n] of Object.entries(raw.hints)) if (cid.has(id) && Number.isInteger(n) && n > 0) s.hints[id] = Math.min(n, 9);
-  if (raw.notes && typeof raw.notes === "object") for (const [id, n] of Object.entries(raw.notes)) if (cid.has(id) && typeof n === "string" && n) s.notes[id] = n.slice(0, 20000);
+  // Las notas son de retos Y de sesiones/auditorías (data-note="s05"): antes se descartaban las de sesión al recargar.
+  if (raw.notes && typeof raw.notes === "object") for (const [id, n] of Object.entries(raw.notes)) if ((cid.has(id) || sid.has(id)) && typeof n === "string" && n) s.notes[id] = n.slice(0, 20000);
+  // Pasos de metodología marcados en las auditorías (Task Card): { a01: [0, 2] }
+  if (raw.steps && typeof raw.steps === "object") for (const [id, l] of Object.entries(raw.steps)) {
+    const a = AUDITS.find(x => x.id === id); if (!a || !Array.isArray(l)) continue;
+    const ok = [...new Set(l.filter(i => Number.isInteger(i) && i >= 0 && i < (a.steps || []).length))].sort((x, y) => x - y);
+    if (ok.length) s.steps[id] = ok;
+  }
   if (raw.plan && typeof raw.plan === "object") for (const [d, l] of Object.entries(raw.plan)) if (/^\d{4}-\d{2}-\d{2}$/.test(d) && Array.isArray(l)) { const ok = [...new Set(l.filter(i => sid.has(i)))]; if (ok.length) s.plan[d] = ok; }
   if (Array.isArray(raw.log)) s.log = raw.log.filter(e => e && cid.has(e.id) && Number.isFinite(e.t) && (e.k === "u" || e.k === "r")).slice(-500).map(e => ({ t: e.t, id: e.id, k: e.k }));
   s.updated = Number.isFinite(raw.updated) ? raw.updated : 0;
@@ -42,6 +49,13 @@ function awardFlag(id, k) {
   if (f[k]) return false;
   f[k] = Date.now(); S.log.push({ t: f[k], id, k }); if (S.log.length > 500) S.log = S.log.slice(-500);
   save(); return true;
+}
+/* Pasos de la metodología de una auditoría (Task Card) */
+const stepsDone = id => S.steps[id] || [];
+function toggleStep(id, i, on) {
+  const l = new Set(stepsDone(id)); if (on) l.add(i); else l.delete(i);
+  if (l.size) S.steps[id] = [...l].sort((a, b) => a - b); else delete S.steps[id];
+  save();
 }
 const hintsSeen = id => S.hints[id] || 0;
 function revealHint(id) { const c = chById(id); const max = (c.hints || []).length; const n = Math.min(hintsSeen(id) + 1, max); S.hints[id] = n; save(); return n; }
