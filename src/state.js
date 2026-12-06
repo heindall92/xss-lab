@@ -3,7 +3,18 @@
 "use strict";
 let S, saveOk = true;
 const POINTS = { u: 10, r: 20 };
-const emptyState = () => ({ v: 1, flags: {}, hints: {}, notes: {}, plan: {}, steps: {}, log: [], updated: 0 });
+/* Perfil local (como en Megalodon y el resto de tools del ecosistema): nombre, tipo, rol y color del avatar. */
+const PROFILE_KINDS = ["student", "pro", "teacher", "self", "switch"];
+const PROFILE_ROLES = ["pentester", "bugbounty", "appsec", "dev", "soc", "auditor", "sysadmin", "student", "other"];
+const PROFILE_COLORS = ["azul", "turquesa", "verde", "ambar", "coral", "violeta"];
+const PROFILE_MAX = { name: 60, roleOther: 40 };
+const cleanText = (v, n) => String(v ?? "").replace(/[\u0000-\u001f\u007f]/g, "").replace(/\s+/g, " ").trim().slice(0, n);
+function cleanProfile(o) {
+  o = o && typeof o === "object" ? o : {};
+  const role = PROFILE_ROLES.includes(o.role) ? o.role : "";
+  return { name: cleanText(o.name, PROFILE_MAX.name), kind: PROFILE_KINDS.includes(o.kind) ? o.kind : "", role, roleOther: role === "other" ? cleanText(o.roleOther, PROFILE_MAX.roleOther) : "", color: PROFILE_COLORS.includes(o.color) ? o.color : "azul" };
+}
+const emptyState = () => ({ v: 1, flags: {}, hints: {}, notes: {}, plan: {}, steps: {}, log: [], profile: cleanProfile(), updated: 0 });
 
 /* Todos los retos: los de las sesiones guiadas y los de Auditoría, en un único índice. */
 const ALL_CH = [];
@@ -34,6 +45,7 @@ function cleanState(raw) {
     if (ok.length) s.steps[id] = ok;
   }
   if (raw.plan && typeof raw.plan === "object") for (const [d, l] of Object.entries(raw.plan)) if (/^\d{4}-\d{2}-\d{2}$/.test(d) && Array.isArray(l)) { const ok = [...new Set(l.filter(i => sid.has(i)))]; if (ok.length) s.plan[d] = ok; }
+  s.profile = cleanProfile(raw.profile);
   if (Array.isArray(raw.log)) s.log = raw.log.filter(e => e && cid.has(e.id) && Number.isFinite(e.t) && (e.k === "u" || e.k === "r")).slice(-500).map(e => ({ t: e.t, id: e.id, k: e.k }));
   s.updated = Number.isFinite(raw.updated) ? raw.updated : 0;
   return s;
@@ -50,6 +62,8 @@ function awardFlag(id, k) {
   f[k] = Date.now(); S.log.push({ t: f[k], id, k }); if (S.log.length > 500) S.log = S.log.slice(-500);
   save(); return true;
 }
+function setProfile(k, v) { S.profile = cleanProfile({ ...S.profile, [k]: v }); save(); return S.profile; }
+function clearProfile() { S.profile = cleanProfile(); save(); }
 /* Pasos de la metodología de una auditoría (Task Card) */
 const stepsDone = id => S.steps[id] || [];
 function toggleStep(id, i, on) {

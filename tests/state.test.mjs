@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 
 const rd = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const ymd = d => d.toISOString().slice(0, 10);
-const M = new Function('ymd', 'const F = {}; ' + rd('src/data.js') + '\n' + rd('src/state.js') + '\nindexChallenges(); return { cleanState, emptyState, ALL_CH, AUDITS, SESSIONS, xpOf, XP_MAX };')(ymd);
+const M = new Function('ymd', 'const F = {}; ' + rd('src/data.js') + '\n' + rd('src/state.js') + '\nindexChallenges(); return { cleanState, emptyState, cleanProfile, ALL_CH, AUDITS, SESSIONS, xpOf, XP_MAX };')(ymd);
 
 test('cleanState conserva las notas de sesión y de auditoría, no solo las de reto', () => {
   const s = M.cleanState({ notes: { s05: 'fuente → sumidero', a01: 'canarios', 's01-buscar': 'ok', inventado: 'fuera' } });
@@ -27,4 +27,22 @@ test('XP: 27 retos y la XP máxima cuadra con los niveles', () => {
   assert.equal(M.ALL_CH.length, 27);
   const max = M.ALL_CH.reduce((a, c) => a + (5 + 5 * c.lvl) + (10 + 10 * c.lvl), 0);
   assert.equal(M.XP_MAX(), max);
+});
+
+test('el perfil se sanea: texto sin controles, longitudes máximas y valores de lista cerrada', () => {
+  const p = M.cleanProfile({ name: '  Ana\u0000\u001b   María\n ' + 'x'.repeat(200), kind: 'admin', role: 'root', color: 'url(javascript:alert(1))', extra: 1 });
+  assert.equal(p.name.startsWith('Ana María x'), true);
+  assert.equal(p.name.length, 60);
+  assert.deepEqual([p.kind, p.role, p.roleOther, p.color], ['', '', '', 'azul']);
+  assert.deepEqual(Object.keys(p).sort(), ['color', 'kind', 'name', 'role', 'roleOther']);
+  // roleOther solo existe con el rol «otro»
+  assert.equal(M.cleanProfile({ role: 'pentester', roleOther: 'x' }).roleOther, '');
+  assert.equal(M.cleanProfile({ role: 'other', roleOther: 'Red team' }).roleOther, 'Red team');
+});
+
+test('el perfil viaja en el estado: vacío por defecto y validado al importar', () => {
+  assert.deepEqual(M.emptyState().profile, { name: '', kind: '', role: '', roleOther: '', color: 'azul' });
+  const s = M.cleanState({ profile: { name: 'Lu', kind: 'pro', role: 'appsec', color: 'coral' } });
+  assert.deepEqual(s.profile, { name: 'Lu', kind: 'pro', role: 'appsec', roleOther: '', color: 'coral' });
+  assert.deepEqual(M.cleanState({ profile: 'nope' }).profile, M.emptyState().profile);
 });

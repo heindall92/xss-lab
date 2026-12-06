@@ -8,7 +8,7 @@ import { chromium } from 'playwright';
 
 export const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const DIST = join(ROOT, 'dist');
-export const VIEWS = [['#/', 'Resumen'], ['#/sesiones', 'Sesiones'], ['#/s/s01', 'Sesión'], ['#/auditoria', 'Auditoría'], ['#/a/a01', 'Auditoría'], ['#/contextos', 'Contextos'], ['#/recursos', 'Recursos'], ['#/wstg', 'WSTG'], ['#/ajustes', 'Ajustes'], ['#/acerca', 'Acerca de']];
+export const VIEWS = [['#/', 'Resumen'], ['#/sesiones', 'Sesiones'], ['#/s/s01', 'Sesión'], ['#/auditoria', 'Auditoría'], ['#/a/a01', 'Auditoría'], ['#/contextos', 'Contextos'], ['#/recursos', 'Recursos'], ['#/wstg', 'WSTG'], ['#/ajustes', 'Ajustes'], ['#/acerca', 'Acerca de'], ['#/perfil', 'Perfil']];
 
 export function serve() {
   if (!existsSync(join(DIST, 'index.html'))) throw new Error('Falta dist/: ejecuta «npm run build»');

@@ -29,11 +29,13 @@ for (const theme of ['dark', 'light']) {
   await go(page, '#/recursos'); await shoot(page, `${theme}-recursos`);
   await go(page, '#/ajustes'); await shoot(page, `${theme}-ajustes`);
   await page.keyboard.press('?'); await page.waitForSelector('.modal'); await page.waitForTimeout(250); await shoot(page, `${theme}-ayuda`); await page.keyboard.press('Escape');
+  await go(page, '#/perfil'); await page.fill('#pf-name', 'Ana Ruiz'); await page.click('.pchip:has(input[value="student"])'); await page.selectOption('#pf-role', 'pentester'); await page.click('.pf-sw:has(input[value="turquesa"])'); await page.waitForTimeout(150); await shoot(page, `${theme}-perfil`);
   await ctx.close();
 }
 {
   const { ctx, page } = await open(browser, url, { theme: 'dark', width: 390, height: 844 });
   await shoot(page, 'movil-resumen');
+  await go(page, '#/perfil'); await page.fill('#pf-name', 'Ana Ruiz'); await page.selectOption('#pf-role', 'pentester'); await page.evaluate(() => { document.activeElement.blur(); scrollTo(0, 0); }); await page.waitForTimeout(150); await shoot(page, 'movil-perfil');
   await solveOne(page, '#/s/s03/c/s03-cadena', "';alert(1)//"); await shoot(page, 'movil-reto');
   await page.evaluate(() => scrollTo(0, 900)); await page.waitForTimeout(200); await shoot(page, 'movil-reto-caja');
   await ctx.close();
