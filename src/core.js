@@ -52,12 +52,71 @@ function rollNum(el, v, dir = 1) {
 }
 
 /* ---------- avisos, modales e indicador de guardado ---------- */
-function toast(msg, icon = "check") {
-  const box = $("#toasts"), el = document.createElement("div");
-  el.className = "toast"; el.setAttribute("role", "status"); el.innerHTML = `${ic(icon)}<span>${esc(msg)}</span>`;
-  box.append(el); while (box.children.length > 3) box.firstElementChild.remove();
-  setTimeout(() => { el.classList.add("out"); setTimeout(() => el.remove(), 220); }, 3200);
+/* ---------- Toasts apilados (patrón Sonner, sin dependencias) ----------
+   · Pila de 3 visibles: la más nueva delante; las anteriores asoman detrás, más pequeñas (escala −5 % por nivel).
+   · Al pasar el ratón por la pila se despliega y los temporizadores se pausan: no se pierde un aviso mientras se lee.
+   · Entra y sale por el mismo borde (consistencia espacial) con transiciones, no keyframes: se pueden interrumpir.
+   · Deslizar a la derecha la descarta (umbral de distancia o de velocidad). Con «reducir movimiento», solo opacidad. */
+const TOAST = { max: 3, life: 4000, gap: 8, peek: 10 };
+let toastHover = false;
+function toastLayout() {
+  const box = $("#toasts"); if (!box) return;
+  const list = [...box.querySelectorAll(".toast:not(.out)")].reverse();   // 0 = la más nueva
+  let y = 0;
+  list.forEach((el, i) => {
+    const h = el.offsetHeight || 48;
+    el.style.setProperty("--ty", (toastHover ? -y : -i * TOAST.peek) + "px");
+    el.style.setProperty("--sc", String(toastHover ? 1 : Math.max(0.85, 1 - i * 0.05)));
+    el.style.zIndex = String(100 - i);
+    const hide = i >= TOAST.max;
+    el.classList.toggle("hidden", hide);
+    if (hide) el.setAttribute("aria-hidden", "true"); else el.removeAttribute("aria-hidden");
+    y += h + TOAST.gap;
+  });
+  const front = list[0] ? list[0].offsetHeight : 0;
+  box.style.setProperty("--stack-h", (toastHover ? Math.max(0, y - TOAST.gap) : front + Math.max(0, Math.min(list.length, TOAST.max) - 1) * TOAST.peek) + "px");
 }
+function toastClose(el) {
+  if (!el || el.classList.contains("out")) return;
+  clearTimeout(el._t); el.classList.add("out");
+  toastLayout();
+  setTimeout(() => { el.remove(); toastLayout(); }, REDUCED.matches ? 10 : 260);
+}
+function toastArm(el, ms) { clearTimeout(el._t); el._left = ms; el._at = Date.now(); el._t = setTimeout(() => toastClose(el), ms); }
+function toast(msg, icon = "check") {
+  const box = $("#toasts"); if (!box) return;
+  const el = document.createElement("div");
+  el.className = "toast enter"; el.setAttribute("role", "status");
+  el.innerHTML = `${ic(icon)}<span>${esc(msg)}</span>`;
+  box.append(el);
+  [...box.querySelectorAll(".toast:not(.out)")].slice(0, -6).forEach(toastClose);   // sin acumular nodos
+  toastLayout();
+  requestAnimationFrame(() => requestAnimationFrame(() => el.classList.remove("enter")));
+  if (toastHover) { el._left = TOAST.life; el._at = Date.now(); } else toastArm(el, TOAST.life);
+  /* deslizar para descartar */
+  let x0 = null, t0 = 0;
+  el.addEventListener("pointerdown", e => { x0 = e.clientX; t0 = Date.now(); try { el.setPointerCapture(e.pointerId); } catch {} el.classList.add("drag"); });
+  el.addEventListener("pointermove", e => { if (x0 === null) return; const dx = Math.max(0, e.clientX - x0); el.style.setProperty("--dx", dx + "px"); el.style.opacity = String(Math.max(0.2, 1 - dx / 220)); });
+  const up = e => {
+    if (x0 === null) return;
+    const dx = Math.max(0, e.clientX - x0), v = dx / Math.max(1, Date.now() - t0);
+    x0 = null; el.classList.remove("drag");
+    if (dx > 90 || (dx > 12 && v > 0.45)) { el.style.setProperty("--dx", "120%"); toastClose(el); }
+    else { el.style.setProperty("--dx", "0px"); el.style.opacity = ""; }
+  };
+  el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
+}
+function toastPause(on) {
+  if (toastHover === on) return; toastHover = on;
+  $$("#toasts .toast:not(.out)").forEach(el => {
+    if (on) { clearTimeout(el._t); el._left = Math.max(800, (el._left || TOAST.life) - (Date.now() - (el._at || Date.now()))); }
+    else toastArm(el, el._left || TOAST.life);
+  });
+  toastLayout();
+}
+document.addEventListener("pointerover", e => { if (e.target.closest?.("#toasts")) toastPause(true); });
+document.addEventListener("pointerout", e => { if (e.target.closest?.("#toasts") && !e.relatedTarget?.closest?.("#toasts")) toastPause(false); });
+
 let modalStack = [];
 function openModal(html, { label = "", onClose, raw = false } = {}) {
   const prev = document.activeElement, sc = document.createElement("div"); sc.className = "scrim";
@@ -188,10 +247,19 @@ async function fxRainRun(next, o, layer) {
 }
 
 /* ---------- Liquid Tabs (Pin UI): la pestaña activa y la tarjeta son una sola forma líquida (filtro goo) ---------- */
+/* items: objetos { v, label, icon, count } o tuplas [v, label, count?, icon?]. Antes solo aceptaba objetos y las
+   vistas le pasaban tuplas: las pestañas de Sesiones y Recursos salían vacías y sin valor (data-v="undefined"). */
+const ltItem = it => (Array.isArray(it) ? { v: it[0], label: it[1], count: it[2], icon: it[3] } : it);
 function ltabsHtml({ id, label, items, cur, act, attr = "v" }) {
+  items = items.map(ltItem);
   return `<div class="ltabs" data-lt="${id}"><div class="lt-goo" aria-hidden="true"><i class="lt-blob"></i><i class="lt-panel"></i></div>
     <div class="lt-bar" role="group" aria-label="${esc(label)}">${items.map(it => `<button type="button" class="lt-tab" aria-pressed="${it.v === cur}" data-act="${act}" data-${attr}="${it.v}">${it.icon ? ic(it.icon, "sm") : ""}<span class="lt-l">${esc(it.label)}</span>${it.count != null ? `<span class="lt-c num">${it.count}</span>` : ""}</button>`).join("")}</div></div>`;
 }
+/* Lo que se hace con el teclado no se anima: se repite decenas de veces al día y la animación solo lo frena
+   (skill emil-design-eng). La modalidad la marca el último evento: tecla o puntero. */
+let viaKeys = false;
+addEventListener("keydown", () => { viaKeys = true; }, true);
+for (const t of ["pointerdown", "pointermove"]) addEventListener(t, () => { viaKeys = false; }, { capture: true, passive: true });
 function ltMove(root, animate = true) {
   if (!root) return;
   const act = root.querySelector('.lt-tab[aria-pressed="true"]'), blob = root.querySelector(".lt-blob"); if (!act || !blob) return;
@@ -202,7 +270,7 @@ function ltMove(root, animate = true) {
   }
   const W = root.clientWidth, x = act.offsetLeft - (bar ? bar.scrollLeft : 0), Lx = Math.max(0, x), R = Math.max(0, W - (x + act.offsetWidth));
   const prev = parseFloat(blob.style.left || "NaN");
-  if (!animate || REDUCED.matches || isNaN(prev)) { blob.style.transition = "none"; blob.style.left = Lx + "px"; blob.style.right = R + "px"; void blob.offsetWidth; blob.style.transition = ""; return; }
+  if (!animate || viaKeys || REDUCED.matches || isNaN(prev)) { blob.style.transition = "none"; blob.style.left = Lx + "px"; blob.style.right = R + "px"; void blob.offsetWidth; blob.style.transition = ""; return; }
   blob.style.transitionDelay = Lx > prev ? "70ms, 0ms" : "0ms, 70ms";   // el borde que va delante sale primero
   blob.style.left = Lx + "px"; blob.style.right = R + "px";
 }
@@ -226,11 +294,13 @@ const ymd = d => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate(
 const parseYmd = s => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ""); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; };
 const locale = () => (LANG === "es" ? "es-ES" : "en-GB");
 const cal = (() => { const d = new Date(); return { y: d.getFullYear(), m: d.getMonth(), sel: ymd(d) }; })();
-const calEvents = day => (S.plan[day] || []).map(id => { const x = SESSIONS.find(s => s.id === id); return { id, x, tone: sStat(x).st === "done" ? "ok" : "acc" }; });
+const planItem = id => SESSIONS.find(s => s.id === id) || AUDITS.find(a => a.id === id) || null;
+const planHref = x => (x._audit ? "#/a/" : "#/s/") + x.id;
+const calEvents = day => (S.plan[day] || []).map(id => ({ id, x: planItem(id) })).filter(e => e.x).map(e => ({ ...e, tone: sStat(e.x).st === "done" ? "ok" : e.x._audit ? "warn" : "acc" }));
 const planOf = id => Object.keys(S.plan).filter(d => S.plan[d].includes(id)).sort();
 function calStatus() {
-  const today = ymd(new Date()), up = Object.keys(S.plan).filter(d => d >= today).sort().flatMap(d => S.plan[d].map(id => [d, SESSIONS.find(s => s.id === id)])).filter(([, x]) => sStat(x).st !== "done");
-  if (!up.length) return tx("Nada planificado: elige un día y añade una sesión.", "Nothing planned: pick a day and add a session.");
+  const today = ymd(new Date()), up = Object.keys(S.plan).filter(d => d >= today).sort().flatMap(d => S.plan[d].map(id => [d, planItem(id)])).filter(([, x]) => x && sStat(x).st !== "done");
+  if (!up.length) return tx("Nada planificado: elige un día y añade una sesión o una auditoría.", "Nothing planned: pick a day and add a session or an audit.");
   const [d, x] = up[0], when = d === today ? tx("hoy", "today") : parseYmd(d).toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" });
   return tx(`Siguiente: ${sNum(x)} · ${T(x.title)}, ${when}.`, `Next: ${sNum(x)} · ${T(x.title)}, ${when}.`);
 }
@@ -242,12 +312,12 @@ function calendarHtml() {
   const rows = []; for (let i = 0; i < cells.length; i += 7) rows.push(cells.slice(i, i + 7));
   const inSel = cells.includes(c.sel), focusDay = inSel ? c.sel : cells.find(Boolean), sd = parseYmd(c.sel) || new Date(), evs = calEvents(c.sel);
   const mname = (m => m.charAt(0).toUpperCase() + m.slice(1))(first.toLocaleDateString(locale(), { month: "long", year: "numeric" }));
-  const free = SESSIONS.filter(x => !evs.some(e => e.id === x.id)), nx = nextSession();
+  const free = SESSIONS.filter(x => !evs.some(e => e.id === x.id)), freeA = AUDITS.filter(x => !evs.some(e => e.id === x.id)), nx = nextSession();
   const cell = d => {
     if (!d) return `<td></td>`;
     const ev = calEvents(d), cls = ["cal-d", d === today ? "today" : "", d === c.sel ? "is-sel" : ""].filter(Boolean).join(" ");
     const lab = `${parseYmd(d).toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" })}${ev.length ? " · " + ev.map(e => sNum(e.x)).join(", ") : ""}${d === today ? " · " + tx("hoy", "today") : ""}`;
-    return `<td><button type="button" class="${cls}" data-act="cal-day" data-d="${d}" tabindex="${d === focusDay ? 0 : -1}" aria-pressed="${d === c.sel}" aria-label="${esc(lab)}"><span class="num">${+d.slice(8)}</span>${ev.length ? `<i class="cal-dot tone-${ev.every(e => e.tone === "ok") ? "ok" : "acc"}" aria-hidden="true"></i>` : ""}</button></td>`;
+    return `<td><button type="button" class="${cls}" data-act="cal-day" data-d="${d}" tabindex="${d === focusDay ? 0 : -1}" aria-pressed="${d === c.sel}" aria-label="${esc(lab)}"><span class="num">${+d.slice(8)}</span>${ev.length ? `<i class="cal-dot tone-${ev.every(e => e.tone === "ok") ? "ok" : ev.some(e => e.tone === "acc") ? "acc" : "warn"}" aria-hidden="true"></i>` : ""}</button></td>`;
   };
   return `<section class="card calcard" aria-labelledby="cal-h">
     <div class="cal-headrow"><div><h2 id="cal-h">${ic("calendar-days", "sm")} ${tx("Plan de estudio", "Study plan")}</h2><p class="small muted" data-cal-status>${esc(calStatus())}</p></div></div>
@@ -257,11 +327,11 @@ function calendarHtml() {
         <div class="cal-nav"><button type="button" class="iconbtn sm" data-act="cal-nav" data-dir="-1" aria-label="${tx("Mes anterior", "Previous month")}">${ic("chevron-left", "sm")}</button><button type="button" class="btn btn-ghost btn-sm" data-act="cal-today">${tx("Hoy", "Today")}</button><button type="button" class="iconbtn sm" data-act="cal-nav" data-dir="1" aria-label="${tx("Mes siguiente", "Next month")}">${ic("chevron-right", "sm")}</button></div></div>
       <div class="cal-gridwrap"><span class="cal-sel ${inSel ? "" : "off"}" aria-hidden="true"></span>
         <table class="cal-grid" aria-labelledby="cal-m"><thead><tr>${wd.map((x, i) => `<th scope="col" abbr="${esc(wdl[i])}">${esc(x)}</th>`).join("")}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(cell).join("")}</tr>`).join("")}</tbody></table></div>
-      <div class="cal-legend small faint"><span><i class="cal-dot tone-acc"></i>${tx("Sesión planificada", "Planned session")}</span><span><i class="cal-dot tone-ok"></i>${tx("Sesión hecha", "Session done")}</span></div>
+      <div class="cal-legend small faint"><span><i class="cal-dot tone-acc"></i>${tx("Sesión", "Session")}</span><span><i class="cal-dot tone-warn"></i>${tx("Auditoría", "Audit")}</span><span><i class="cal-dot tone-ok"></i>${tx("Hecha", "Done")}</span></div>
     </div>
     <div class="cal-agenda"><h3 class="lbl">${esc(sd.toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long", year: "numeric" }))}</h3>
-      ${evs.length ? `<ul class="cal-ev">${evs.map(e => `<li><i class="cal-dot tone-${e.tone}" aria-hidden="true"></i><a href="#/s/${e.id}" class="${e.tone === "ok" ? "faint strike" : ""}">${sNum(e.x)} · ${esc(T(e.x.title))}</a><span class="grow"></span><button type="button" class="iconbtn sm" data-act="plan-del" data-id="${e.id}" aria-label="${tx("Quitar del plan", "Remove from plan")} ${sNum(e.x)}">${ic("x", "sm")}</button></li>`).join("")}</ul>` : `<p class="small faint">${tx("Nada planificado este día.", "Nothing planned on this day.")}</p>`}
-      ${free.length ? `<form class="cal-add" data-cal-add><label class="sr" for="plan-in">${tx("Sesión para este día", "Session for this day")}</label><select id="plan-in" class="input">${free.map(x => `<option value="${x.id}" ${x === nx ? "selected" : ""}>${sNum(x)} · ${esc(T(x.title))}</option>`).join("")}</select><button class="btn btn-secondary btn-sm" type="submit">${ic("calendar-plus", "sm")}${tx("Planificar", "Plan")}</button></form>` : ""}
+      ${evs.length ? `<ul class="cal-ev">${evs.map(e => `<li><i class="cal-dot tone-${e.tone}" aria-hidden="true"></i><a href="${planHref(e.x)}" class="${e.tone === "ok" ? "faint strike" : ""}">${sNum(e.x)} · ${esc(T(e.x.title))}</a><span class="grow"></span><button type="button" class="iconbtn sm" data-act="plan-del" data-id="${e.id}" aria-label="${tx("Quitar del plan", "Remove from plan")} ${sNum(e.x)}">${ic("x", "sm")}</button></li>`).join("")}</ul>` : `<p class="small faint">${tx("Nada planificado este día.", "Nothing planned on this day.")}</p>`}
+      ${free.length || freeA.length ? `<form class="cal-add" data-cal-add><label class="sr" for="plan-in">${tx("Sesión o auditoría para este día", "Session or audit for this day")}</label><select id="plan-in" class="input">${free.length ? `<optgroup label="${tx("Sesiones", "Sessions")}">${free.map(x => `<option value="${x.id}" ${x === nx ? "selected" : ""}>${sNum(x)} · ${esc(T(x.title))}</option>`).join("")}</optgroup>` : ""}${freeA.length ? `<optgroup label="${tx("Auditorías", "Audits")}">${freeA.map(x => `<option value="${x.id}">${sNum(x)} · ${esc(T(x.title))}</option>`).join("")}</optgroup>` : ""}</select><button class="btn btn-secondary btn-sm" type="submit">${ic("calendar-plus", "sm")}${tx("Planificar", "Plan")}</button></form>` : ""}
     </div>
   </section>`;
 }
@@ -298,9 +368,9 @@ document.addEventListener("keydown", e => {
 });
 document.addEventListener("submit", e => {
   const f = e.target.closest?.("[data-cal-add]"); if (!f) return; e.preventDefault();
-  const id = f.querySelector("select").value, x = SESSIONS.find(s => s.id === id); if (!x) return;
+  const id = f.querySelector("select").value, x = planItem(id); if (!x) return;
   (S.plan[cal.sel] = S.plan[cal.sel] || []).push(id); save(); calRefresh();
-  toast(tx(`${sNum(x)} planificada`, `${sNum(x)} planned`), "calendar-plus");
+  toast(tx(`${sNum(x)} planificada`, `${sNum(x)} planned`), "calendar-plus"); refreshShell();
   const ni = $("#plan-in"); ni && ni.focus();
 });
 
@@ -402,7 +472,7 @@ function openPalette(ev) {
   const place = (anim = true) => {
     const row = list.querySelector(`[data-i="${sel}"]`); if (!row) { sheet.classList.add("off"); return; }
     sheet.classList.remove("off"); sheet.style.height = row.offsetHeight + "px";
-    if (!anim || REDUCED.matches) sheet.style.transition = "none";
+    if (!anim || viaKeys || REDUCED.matches) sheet.style.transition = "none";
     sheet.style.transform = `translateY(${row.offsetTop}px)`; void sheet.offsetWidth; sheet.style.transition = "";
     const top = row.offsetTop, bot = top + row.offsetHeight; if (top < wrap.scrollTop) wrap.scrollTop = top - 4; else if (bot > wrap.scrollTop + wrap.clientHeight) wrap.scrollTop = bot - wrap.clientHeight + 4;
     inp.setAttribute("aria-activedescendant", "po-" + sel);

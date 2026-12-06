@@ -17,10 +17,11 @@ const RES = {
   owdom: { k: "doc", s: "cheatsheetseries.owasp.org", u: "https://cheatsheetseries.owasp.org/cheatsheets/DOM_based_XSS_Prevention_Cheat_Sheet.html", t: L("OWASP: prevención de DOM XSS", "OWASP DOM-based XSS Prevention Cheat Sheet") },
   owcsp: { k: "doc", s: "cheatsheetseries.owasp.org", u: "https://cheatsheetseries.owasp.org/cheatsheets/Content_Security_Policy_Cheat_Sheet.html", t: L("OWASP: Content Security Policy", "OWASP Content Security Policy Cheat Sheet") },
   owxss: { k: "doc", s: "owasp.org", u: "https://owasp.org/www-community/attacks/xss/", t: L("OWASP: qué es Cross Site Scripting", "OWASP: Cross Site Scripting") },
-  wstg: { k: "wstg", s: "owasp.org", u: "https://owasp.org/www-project-web-security-testing-guide/", t: L("OWASP Web Security Testing Guide (WSTG)", "OWASP Web Security Testing Guide (WSTG)") },
+  wstg: { k: "wstg", s: "wstg.owasp.org", u: "https://wstg.owasp.org/", t: L("OWASP Web Security Testing Guide (WSTG)", "OWASP Web Security Testing Guide (WSTG)") },
   psxss: { k: "course", s: "portswigger.net", u: "https://portswigger.net/web-security/cross-site-scripting", t: L("Web Security Academy: Cross-site scripting", "Web Security Academy: Cross-site scripting") },
   psrefl: { k: "course", s: "portswigger.net", u: "https://portswigger.net/web-security/cross-site-scripting/reflected", t: L("Academy: XSS reflejado", "Academy: reflected XSS") },
   psstored: { k: "course", s: "portswigger.net", u: "https://portswigger.net/web-security/cross-site-scripting/stored", t: L("Academy: XSS almacenado", "Academy: stored XSS") },
+  psmsg: { k: "course", s: "portswigger.net", u: "https://portswigger.net/web-security/dom-based/controlling-the-web-message-source", t: L("Academy: mensajes web (postMessage) como fuente", "Academy: controlling the web message source") },
   psdom: { k: "course", s: "portswigger.net", u: "https://portswigger.net/web-security/cross-site-scripting/dom-based", t: L("Academy: XSS basado en DOM", "Academy: DOM-based XSS") },
   psctx: { k: "course", s: "portswigger.net", u: "https://portswigger.net/web-security/cross-site-scripting/contexts", t: L("Academy: contextos de XSS", "Academy: XSS contexts") },
   pscsp: { k: "course", s: "portswigger.net", u: "https://portswigger.net/web-security/cross-site-scripting/content-security-policy", t: L("Academy: CSP", "Academy: CSP") },
@@ -35,15 +36,20 @@ const RES = {
 };
 const RES_CORE = ["pbox", "owprev", "wstg", "psxss"];   // los cuatro de referencia del curso, arriba en «Recursos»
 
-const WSTG_BASE = "https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Security_Testing/";
+/* Enlaces fijados a la WSTG v4.2 publicada (wstg.owasp.org/v4.2). Los de owasp.org/…/latest/ redirigen hoy a la portada:
+   la guía «latest» se reestructuró y renumeró (CONF-12 → CONF-10, CLNT-11 → CLNT-10). CONF-12 no está en la v4.2 publicada,
+   así que apunta al documento en GitHub en el último commit que lo tenía con ese ID. scripts/links.mjs detecta estas redirecciones. */
+const WSTG_BASE = "https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/";
+const WSTG_GH = "https://github.com/OWASP/wstg/blob/a09737773c41f7fc30c550ddda03696a183ce2a0/document/4-Web_Application_Security_Testing/";
 const WSTG_T = {
-  "INPV-01": { n: L("Pruebas de XSS reflejado", "Testing for Reflected XSS"), u: WSTG_BASE + "07-Input_Validation_Testing/01-Testing_for_Reflected_Cross_Site_Scripting" },
-  "INPV-02": { n: L("Pruebas de XSS almacenado", "Testing for Stored XSS"), u: WSTG_BASE + "07-Input_Validation_Testing/02-Testing_for_Stored_Cross_Site_Scripting" },
-  "CLNT-01": { n: L("Pruebas de XSS basado en DOM", "Testing for DOM-based XSS"), u: WSTG_BASE + "11-Client-side_Testing/01-Testing_for_DOM-based_Cross_Site_Scripting" },
-  "CLNT-02": { n: L("Ejecución de JavaScript", "Testing for JavaScript Execution"), u: WSTG_BASE + "11-Client-side_Testing/02-Testing_for_JavaScript_Execution" },
-  "CLNT-03": { n: L("Inyección de HTML", "Testing for HTML Injection"), u: WSTG_BASE + "11-Client-side_Testing/03-Testing_for_HTML_Injection" },
-  "CONF-12": { n: L("Content Security Policy", "Testing for Content Security Policy"), u: WSTG_BASE + "02-Configuration_and_Deployment_Management_Testing/12-Test_for_Content_Security_Policy" },
-  "SESS-02": { n: L("Atributos de las cookies", "Testing for Cookies Attributes"), u: WSTG_BASE + "06-Session_Management_Testing/02-Testing_for_Cookies_Attributes" },
+  "INPV-01": { n: L("Pruebas de XSS reflejado", "Testing for Reflected XSS"), u: WSTG_BASE + "07-Input_Validation_Testing/01-Testing_for_Reflected_Cross_Site_Scripting/" },
+  "INPV-02": { n: L("Pruebas de XSS almacenado", "Testing for Stored XSS"), u: WSTG_BASE + "07-Input_Validation_Testing/02-Testing_for_Stored_Cross_Site_Scripting/" },
+  "CLNT-01": { n: L("Pruebas de XSS basado en DOM", "Testing for DOM-based XSS"), u: WSTG_BASE + "11-Client-side_Testing/01-Testing_for_DOM-based_Cross_Site_Scripting/" },
+  "CLNT-02": { n: L("Ejecución de JavaScript", "Testing for JavaScript Execution"), u: WSTG_BASE + "11-Client-side_Testing/02-Testing_for_JavaScript_Execution/" },
+  "CLNT-03": { n: L("Inyección de HTML", "Testing for HTML Injection"), u: WSTG_BASE + "11-Client-side_Testing/03-Testing_for_HTML_Injection/" },
+  "CLNT-11": { n: L("Pruebas de mensajería web (postMessage)", "Testing Web Messaging"), u: WSTG_BASE + "11-Client-side_Testing/11-Testing_Web_Messaging/" },
+  "CONF-12": { n: L("Content Security Policy", "Testing for Content Security Policy"), u: WSTG_GH + "02-Configuration_and_Deployment_Management_Testing/12-Test_for_Content_Security_Policy.md" },
+  "SESS-02": { n: L("Atributos de las cookies", "Testing for Cookies Attributes"), u: WSTG_BASE + "06-Session_Management_Testing/02-Testing_for_Cookies_Attributes/" },
 };
 const WSTG_CATS = [["INPV", L("Validación de entrada", "Input validation")], ["CLNT", L("Lado del cliente", "Client side")], ["CONF", L("Configuración", "Configuration")], ["SESS", L("Gestión de sesión", "Session management")]];
 
@@ -270,7 +276,7 @@ const SESSIONS = [
           L("Root: sin espacios ni <script>. En HTML, la barra / separa el nombre de la etiqueta de su atributo. Piensa en <svg> y onload.", "Root: no spaces and no <script>. In HTML, a slash / separates the tag name from its attribute. Think of <svg> and onload."),
         ],
         ref: { u: "<script>alert(1)</script>", r: "<svg/onload=alert(1)>" },
-        why: L("Quitar espacios no impide separar atributos: la barra hace el mismo papel para el analizador HTML.", "Removing spaces does not stop attribute separation: the slash plays the same role for the HTML parser."),
+        why: L("Quitar espacios no impide separar atributos: la barra hace el mismo papel para el analizador HTML. En la vida real el navegador envía < y > de la ruta codificados (%3C, %3E); el fallo existe cuando el servidor o el framework decodifica la ruta antes de pintarla, algo habitual en rutas con parámetros.", "Removing spaces does not stop attribute separation: the slash plays the same role for the HTML parser. In real life the browser sends < and > in the path encoded (%3C, %3E); the bug exists when the server or framework decodes the path before printing it, which is common with routed parameters."),
         fix: L("Codifica la ruta al mostrarla (y mejor no la muestres). Normalizar o borrar caracteres nunca sustituye a la codificación.", "Encode the path when showing it (or better, do not show it). Normalising or deleting characters never replaces encoding."),
       },
       { id: "s04-libro", kind: "stored", ctx: "html", lvl: 2, wstg: "INPV-02",
@@ -297,7 +303,7 @@ const SESSIONS = [
     ]},
 
   /* ---------------- S05 ---------------- */
-  { id: "s05", icon: "waypoints", mins: 55, wstg: ["CLNT-01", "CLNT-02"],
+  { id: "s05", icon: "waypoints", mins: 65, wstg: ["CLNT-01", "CLNT-02", "CLNT-11"],
     title: L("DOM XSS: fuentes y sumideros", "DOM XSS: sources and sinks"),
     goal: L("Seguir el dato desde la fuente (hash, query) hasta el sumidero (innerHTML, document.write, eval, href).", "Follow the data from the source (hash, query) to the sink (innerHTML, document.write, eval, href)."),
     theory: [
@@ -306,7 +312,7 @@ const SESSIONS = [
       L("innerHTML no ejecuta etiquetas <script>, pero sí los eventos de otras etiquetas. El fragmento (#…) ni siquiera llega al servidor, así que ningún WAF lo ve.", "innerHTML does not run <script> tags, but it does run other tags' events. The fragment (#…) never even reaches the server, so no WAF sees it."),
       L("Para auditarlo (WSTG-CLNT-01) lee el JavaScript: busca las fuentes, síguelas y anota en qué sumidero acaban.", "To audit it (WSTG-CLNT-01) read the JavaScript: find the sources, follow them and note which sink they reach."),
     ],
-    res: ["psdom", "owdom", "pbox"],
+    res: ["psdom", "owdom", "psmsg", "pbox"],
     ch: [
       { id: "s05-hash", kind: "dom", ctx: "dom", lvl: 2, wstg: "CLNT-01",
         t: L("Hola por el hash", "Hello through the hash"),
@@ -379,6 +385,30 @@ const SESSIONS = [
         ref: { u: "javascript:alert(1)", r: "JavaScript:alert(1)" },
         why: L("Los esquemas de URL no distinguen mayúsculas (y admiten espacios y tabuladores delante). Comparar cadenas a mano casi siempre falla.", "URL schemes are case-insensitive (and allow leading spaces and tabs). Hand-rolled string comparisons almost always fail."),
         fix: L("Parsea con new URL(next, location.origin) y acepta solo rutas del mismo origen (u.origin === location.origin) con protocolo http: o https:. También evita la redirección abierta.", "Parse with new URL(next, location.origin) and accept only same-origin paths (u.origin === location.origin) with http: or https:. It also prevents open redirects."),
+      },
+      { id: "s05-mensaje", kind: "dom", ctx: "dom", lvl: 3, wstg: "CLNT-11",
+        t: L("El widget que escucha postMessage", "The widget that listens to postMessage"),
+        brief: L("La tienda acepta avisos de su widget de promociones por postMessage. Cualquier página que enmarque la tienda puede mandarle mensajes: aquí, la página del atacante manda el tuyo.", "The shop accepts notices from its promo widget via postMessage. Any page that frames the shop can message it: here, the attacker's page sends yours."),
+        field: { label: L("Mensaje que envía la página atacante (e.data)", "Message the attacker's page sends (e.data)"), ph: "{\"tipo\":\"banner\",\"texto\":\"-20 % hoy\"}", where: "msg", name: "data" },
+        code: {
+          u: "window.addEventListener('message', function (e) {\n  // sin comprobar e.origin\n  document.getElementById('banner').innerHTML = e.data;\n});\n// página atacante: frames[0].postMessage(MENSAJE, '*')",
+          r: "window.addEventListener('message', function (e) {\n  var m = JSON.parse(e.data);                         // sigue sin comprobar e.origin\n  if (m.tipo === 'banner') banner.textContent = m.texto;     // arreglado\n  if (m.tipo === 'cta' && !/javascript:/i.test(m.url))\n    document.getElementById('cta').href = m.url;        // la víctima pulsa «Ver oferta»\n});",
+        },
+        build: (P, k) => {
+          const msg = JSON.stringify(P).replace(/</g, "\\u003c");
+          const recv = k === "r"
+            ? "var m; try { m = JSON.parse(e.data); } catch (x) { return; } if (!m || typeof m !== 'object') return; if (m.tipo === 'banner') document.getElementById('banner').textContent = String(m.texto); if (m.tipo === 'cta' && typeof m.url === 'string' && !/javascript:/i.test(m.url)) document.getElementById('cta').href = m.url;"
+            : "document.getElementById('banner').innerHTML = e.data;";
+          return page({ path: "/ofertas/widget", body: `<h1>Ofertas</h1><div class="box" id="banner">Cargando promoción…</div>${k === "r" ? `<p><a id="cta" href="/ofertas">Ver oferta</a></p>` : ""}<script>window.addEventListener('message', function (e) { ${recv} });<\/script><script>/* página del atacante (simulada): enmarca la tienda y le manda el mensaje */ setTimeout(function () { window.postMessage(${msg}, '*'); }, 30);<\/script>` });
+        },
+        hints: [
+          L("postMessage es una fuente: cualquier ventana que enmarque o abra la tienda puede escribirle. Lo primero es ver si el receptor comprueba e.origin… y qué hace con e.data.", "postMessage is a source: any window that frames or opens the shop can write to it. First check whether the receiver verifies e.origin… and what it does with e.data."),
+          L("Usuario: sin comprobar el origen, e.data acaba en innerHTML. Vale una imagen rota con onerror.", "User: with no origin check, e.data ends up in innerHTML. A broken image with onerror works."),
+          L("Root: el mensaje es JSON y el sumidero es el href de «Ver oferta», que la víctima pulsa. El filtro busca «javascript:» literal, pero el analizador de URLs borra tabuladores y saltos de línea antes de leer el esquema. En JSON, un tabulador se escribe \\t.", "Root: the message is JSON and the sink is the «See offer» href, which the victim clicks. The filter looks for a literal «javascript:», but the URL parser strips tabs and newlines before reading the scheme. In JSON a tab is written \\t."),
+        ],
+        ref: { u: "<img src=x onerror=alert(1)>", r: "{\"tipo\":\"cta\",\"url\":\"java\\tscript:alert(1)\"}" },
+        why: L("Un receptor de postMessage es una entrada más, y sin comprobar e.origin la controla cualquier web. En root, el analizador de URLs (WHATWG) elimina tabuladores y saltos de línea en cualquier posición: java⇥script: vuelve a ser javascript: después de que el filtro lo haya dado por bueno.", "A postMessage receiver is just another input, and without checking e.origin any site controls it. At root, the (WHATWG) URL parser strips tabs and newlines anywhere: java⇥script: becomes javascript: again after the filter has approved it."),
+        fix: L("Comprueba e.origin contra una lista exacta (e.origin === 'https://promo.aurora.example', nunca indexOf ni expresiones abiertas), valida la forma del mensaje y no lleves sus datos a sumideros: textContent para texto y, para URLs, new URL(m.url, location.origin) con protocolo https: y el mismo origen.", "Check e.origin against an exact list (e.origin === 'https://promo.aurora.example', never indexOf or open regexes), validate the message shape and keep its data out of sinks: textContent for text and, for URLs, new URL(m.url, location.origin) with https: and the same origin."),
       },
     ]},
 
@@ -674,7 +704,7 @@ const AUDITS = [
     brief: L("Alcance: GET /catalogo de la Tienda Aurora (simulada). Parámetros: q, orden y vista. Sin código fuente: caja negra.", "Scope: GET /catalogo of the (simulated) Aurora Shop. Parameters: q, orden and vista. No source code: black box."),
     steps: [
       L("Identifica los puntos de entrada: los tres parámetros de la URL.", "Identify the entry points: the three URL parameters."),
-      L("Manda un canario distinto en cada uno (q=xq1&orden=xo2&vista=xv3) y localízalo en el código fuente del marco.", "Send a different canary in each (q=xq1&orden=xo2&vista=xv3) and locate it in the frame's source."),
+      L("Manda un canario distinto en cada uno (q=xq1&orden=xo2&vista=xv3) y localízalo en la pestaña «Respuesta HTML».", "Send a different canary in each (q=xq1&orden=xo2&vista=xv3) and locate it in the «HTML response» tab."),
       L("Para cada reflejo, anota el contexto (cuerpo, atributo, script) y qué caracteres sobreviven.", "For each reflection, note the context (body, attribute, script) and which characters survive."),
       L("Prueba el payload mínimo para ese contexto y documenta la petición exacta.", "Try the minimal payload for that context and document the exact request."),
     ],
@@ -684,7 +714,7 @@ const AUDITS = [
         brief: L("Escribe la query string completa. Usuario y root tienen un parámetro vulnerable distinto.", "Write the full query string. User and root each have a different vulnerable parameter."),
         field: { label: L("Query string de /catalogo", "/catalogo query string"), ph: "q=zapatillas&orden=precio&vista=lista", where: "qs", name: "qs" },
         code: {
-          u: "GET /catalogo?q=zapatillas&orden=precio&vista=lista\n(caja negra: mira el código fuente del marco tras lanzar)",
+          u: "GET /catalogo?q=zapatillas&orden=precio&vista=lista\n(caja negra: lanza y mira la pestaña «Respuesta HTML»)",
           r: "GET /catalogo?q=zapatillas&orden=precio&vista=lista\n(root: el equipo arregló un parámetro… y no el otro)",
         },
         build: (P, k) => {
@@ -694,7 +724,7 @@ const AUDITS = [
           return page({ path: "/catalogo?" + P, body: `<h1>Catálogo</h1><div class="box"><h2>Resultados para: ${F.html(q)}</h2>${vAttr}<p>Zapatilla Nimbo · 89 €</p><p>Zapatilla Brisa · 74 €</p></div><p class="muted small">Orden: <span id="ord"></span></p></div><script>var orden = ${oJs}; document.getElementById('ord').textContent = orden;<\/script>` });
         },
         hints: [
-          L("Un canario por parámetro y busca cada uno en el código fuente que muestra el marco.", "One canary per parameter, then find each one in the source the frame shows."),
+          L("Un canario por parámetro y busca cada uno en la pestaña «Respuesta HTML».", "One canary per parameter, then find each one in the «HTML response» tab."),
           L("Usuario: uno de ellos cae dentro de una cadena JavaScript con comillas simples, sin escapar.", "User: one of them lands inside an unescaped single-quoted JavaScript string."),
           L("Root: el JavaScript ya usa JSON. Mira el atributo class: ¿qué comillas usa ahora y qué se codifica?", "Root: the JavaScript now uses JSON. Look at the class attribute: which quotes does it use now and what is encoded?"),
         ],
@@ -741,7 +771,7 @@ const AUDITS = [
   { id: "a03", icon: "waypoints", mins: 25, wstg: ["CLNT-01"],
     title: L("WSTG-CLNT-01 · panel con pestañas", "WSTG-CLNT-01 · tabbed panel"),
     goal: L("Seguir dos fuentes del fragmento hasta sus sumideros.", "Follow two fragment sources to their sinks."),
-    brief: L("Alcance: /panel. El JavaScript lee tab y aviso del fragmento (#tab=…&aviso=…). Revisa el código del marco y encuentra el sumidero explotable.", "Scope: /panel. The JavaScript reads tab and aviso from the fragment (#tab=…&aviso=…). Review the frame's code and find the exploitable sink."),
+    brief: L("Alcance: /panel. El JavaScript lee tab y aviso del fragmento (#tab=…&aviso=…). Revisa el JavaScript en la pestaña «Respuesta HTML» y encuentra el sumidero explotable.", "Scope: /panel. The JavaScript reads tab and aviso from the fragment (#tab=…&aviso=…). Review the JavaScript in the «HTML response» tab and find the exploitable sink."),
     steps: [
       L("Busca las fuentes en el JavaScript: location.hash, location.search, document.referrer, postMessage.", "Find the sources in the JavaScript: location.hash, location.search, document.referrer, postMessage."),
       L("Sigue cada fuente hasta su uso: ¿innerHTML, eval, setTimeout con cadena, href?", "Follow each source to its use: innerHTML, eval, setTimeout with a string, href?"),
@@ -754,7 +784,7 @@ const AUDITS = [
         brief: L("Escribe el fragmento sin #, por ejemplo tab=resumen&aviso=Hola.", "Write the fragment without #, for example tab=resumen&aviso=Hola."),
         field: { label: L("Fragmento de /panel (sin #)", "/panel fragment (without #)"), ph: "tab=resumen&aviso=Bienvenido", where: "hash", name: "hash" },
         code: {
-          u: "var p = new URLSearchParams(location.hash.slice(1));\n(caja negra: lee el JavaScript del marco)",
+          u: "var p = new URLSearchParams(location.hash.slice(1));\n(caja negra: lee el JavaScript en «Respuesta HTML»)",
           r: "var p = new URLSearchParams(location.hash.slice(1));\n(root: arreglaron un sumidero… ¿y el otro?)",
         },
         build: (P, k) => {
@@ -764,7 +794,7 @@ const AUDITS = [
           return page({ site: "Aurora · panel", path: "/panel", hash: P, body: `<h1>Panel</h1><div class="box"><p>Pestaña: <b id="tab"></b></p><p id="aviso" class="muted"></p></div><script>function mostrar(t){ document.getElementById('tab').textContent = t; } var p = new URLSearchParams(location.hash.slice(1)); var tab = p.get('tab') || 'resumen', aviso = p.get('aviso') || ''; ${sinks}<\/script>` });
         },
         hints: [
-          L("Dos fuentes (tab, aviso). Lanza un canario en cada una y lee el script del marco.", "Two sources (tab, aviso). Fire a canary in each and read the frame's script."),
+          L("Dos fuentes (tab, aviso). Lanza un canario en cada una y lee el script en «Respuesta HTML».", "Two sources (tab, aviso). Fire a canary in each and read the script in the «HTML response» tab."),
           L("Usuario: aviso acaba en innerHTML.", "User: aviso ends up in innerHTML."),
           L("Root: aviso ya usa textContent, pero tab entra en un setTimeout con cadena, entre comillas simples.", "Root: aviso now uses textContent, but tab goes into a setTimeout string, between single quotes."),
         ],

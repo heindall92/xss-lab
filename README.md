@@ -1,4 +1,4 @@
-![header](https://capsule-render.vercel.app/api?type=waving&color=gradient&customColorList=2,3,9,12&height=200&section=header&text=XSS%20LAB&fontSize=64&fontColor=fff&animation=twinkling&fontAlignY=35&desc=Cross-Site%20Scripting%20por%20contextos%20%C2%B7%2026%20retos%20%C2%B7%20WSTG&descSize=18&descAlignY=56&descAlign=50)
+![header](https://capsule-render.vercel.app/api?type=waving&color=gradient&customColorList=2,3,9,12&height=200&section=header&text=XSS%20LAB&fontSize=64&fontColor=fff&animation=twinkling&fontAlignY=35&desc=Cross-Site%20Scripting%20por%20contextos%20%C2%B7%2027%20retos%20%C2%B7%20WSTG&descSize=18&descAlignY=56&descAlign=50)
 
 <p align="center">
   <b>Laboratorio de estudio para aprender Cross-Site Scripting por contextos: nueve sesiones con teoría, retos con flag de usuario y de root, pistas por niveles, la defensa de cada fallo y tres auditorías guiadas por la OWASP Web Security Testing Guide. Todo simulado y aislado en el navegador.</b>
@@ -23,12 +23,13 @@
   <img src="docs/img/readme/dark-resumen.png" alt="Resumen: flags, XP, siguiente sesión y plan de estudio" width="880"/>
 </p>
 
-XSS Lab enseña **Cross-Site Scripting** como lo pide el eWPT: entendiendo **en qué contexto** cae tu entrada y qué la rompe. Son **9 sesiones** (unas 7 horas) que van del primer `<script>` a CSP con `strict-dynamic`, más **3 auditorías** tipo caja negra. Cada reto trae:
+XSS Lab enseña **Cross-Site Scripting** como lo pide el eWPT: entendiendo **en qué contexto** cae tu entrada y qué la rompe. Son **9 sesiones** (unas 7 horas) que van del primer `<script>` a CSP con `strict-dynamic` y `postMessage`, más **3 auditorías** tipo caja negra. Cada reto trae:
 
 - el **código vulnerable** del servidor o del cliente, en versión de usuario y en versión de root (la misma página con un filtro más duro);
 - un **campo de payload** y una **página ficticia** que lo refleja, lo guarda o lo pasa a un sumidero del DOM;
 - **flag de usuario y flag de root** (`FLAG{…}`) con su XP, al estilo de Hack The Box;
 - **tres pistas por niveles**: idea, técnica y casi la solución;
+- la pestaña **Respuesta HTML**: la petición exacta (GET/POST y URL) y el HTML que devuelve el servidor, con tu entrada resaltada en rojo si se refleja **tal cual** y en verde si llega **codificada**;
 - **por qué funciona y cómo se arregla**: la defensa concreta y la prueba de la **WSTG v4.2** que corresponde.
 
 La única prueba de éxito es que la página llame a `alert()`, `print()`, `confirm()`, `prompt()` o `solved()`. No hay robo de cookies, capturas de teclado ni exfiltración, ni siquiera simulados: el impacto real se explica con texto.
@@ -49,10 +50,10 @@ La única prueba de éxito es que la página llame a `alert()`, `print()`, `conf
   <tbody>
     <tr>
       <td width="50%" valign="top"><code>├─ ⚡ sesiones:</code><br><br>
-        <sub><code>9 sesiones · 23 retos · ~7 h · HTML → atributos y URL → JavaScript → reflejado y almacenado → DOM → filtros → CSP → defensas → nivel examen</code></sub>
+        <sub><code>9 sesiones · 24 retos · ~7 h · HTML → atributos y URL → JavaScript → reflejado y almacenado → DOM y postMessage → filtros → CSP → defensas → nivel examen</code></sub>
       </td>
       <td width="50%" valign="top"><code>├─ ⚑ retos:</code><br><br>
-        <sub><code>26 retos · 52 flags (usuario y root) · 1260 XP · 3 auditorías WSTG · 8 contextos en la chuleta</code></sub>
+        <sub><code>27 retos · 54 flags (usuario y root) · 1320 XP · 3 auditorías WSTG · 8 contextos en la chuleta</code></sub>
       </td>
     </tr>
     <tr>
@@ -65,7 +66,7 @@ La única prueba de éxito es que la página llame a `alert()`, `print()`, `conf
     </tr>
     <tr>
       <td valign="top"><code>├─ ◉ pruebas:</code><br><br>
-        <sub><code>node:test · Playwright · 52 flags resueltas con su solución · 60 enlaces ok</code></sub>
+        <sub><code>node:test · Playwright · 54 flags resueltas con su solución · UI en 320–1440 px · 62 enlaces</code></sub>
       </td>
       <td valign="top"><code>╰─ ⌁ seguridad:</code><br><br>
         <sub><code>iframe sandbox · CSP sin red · CSP con hashes · sin servidor · localStorage</code></sub>
@@ -74,7 +75,7 @@ La única prueba de éxito es que la página llame a `alert()`, `print()`, `conf
   </tbody>
   <tfoot>
     <tr>
-      <td colspan="2"><code>version: 1.0.1&nbsp;&nbsp;·&nbsp;&nbsp;WSTG: v4.2&nbsp;&nbsp;·&nbsp;&nbsp;licencia: propietaria</code></td>
+      <td colspan="2"><code>version: 1.1.0&nbsp;&nbsp;·&nbsp;&nbsp;WSTG: v4.2&nbsp;&nbsp;·&nbsp;&nbsp;licencia: propietaria</code></td>
     </tr>
   </tfoot>
 </table>
@@ -104,11 +105,11 @@ La única prueba de éxito es que la página llame a `alert()`, `print()`, `conf
 ## <img src="docs/assets/icons/route.svg" width="20" height="20" valign="middle"/> Cómo se usa
 
 1. **Lee la teoría.** Cada sesión explica el contexto (HTML, atributo, URL, JavaScript, DOM) y qué caracteres lo rompen.
-2. **Mira el código vulnerable.** El reto enseña la línea que refleja tu entrada y el filtro que intenta frenarte.
+2. **Mira el código vulnerable.** El reto enseña la línea que refleja tu entrada y el filtro que intenta frenarte. En las auditorías no hay código: inyecta un canario y búscalo en la pestaña **Respuesta HTML**.
 3. **Lanza un payload.** Escríbelo en el campo y pulsa **Lanzar** (o <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>Enter</kbd>). La página ficticia se pinta en la caja de arena y la consola de la caja te dice qué ha pasado: error de sintaxis, CSP que bloquea o ejecución.
-4. **Captura las dos flags.** Con la de usuario se abre la variante de root, con el filtro reforzado. Si te atascas, abre las pistas de una en una.
+4. **Captura las dos flags.** Usuario y root son dos variantes de la misma página; la de root trae el filtro reforzado. Puedes ir directo a root, pero empezar por usuario te da el contexto. Si te atascas, abre las pistas de una en una.
 5. **Aprende la defensa.** Al resolver (o con «Ver solución») aparece por qué funciona, cómo se arregla y la prueba WSTG que lo cubre.
-6. **Guarda una copia.** En Ajustes exportas el progreso a JSON y lo importas en otro navegador.
+6. **Planifica y guarda.** Marca en el calendario qué sesión o auditoría toca cada día, tacha los pasos de la metodología de cada auditoría y exporta el progreso a JSON desde Ajustes para llevarlo a otro navegador.
 
 Atajos: <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>K</kbd> abre el buscador, <kbd>?</kbd> la ayuda, <kbd>Shift</kbd> + <kbd>T</kbd> cambia el tema y <kbd>Esc</kbd> cierra lo que esté abierto.
 
@@ -116,21 +117,23 @@ Atajos: <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>K</kbd> abre el buscador, <kbd>?</
 
 | # | Sesión | Min | Retos | WSTG |
 |:-:|---|:-:|:-:|---|
-| 01 | Qué es XSS y tu primer payload | 35 | 2 | INPV-01 |
-| 02 | Contextos: atributos y URL | 45 | 3 | INPV-01 |
+| 01 | Qué es XSS y tu primer payload | 35 | 2 | INPV-01 · CLNT-03 |
+| 02 | Contextos: atributos y URL | 45 | 3 | INPV-01 · CLNT-03 |
 | 03 | Contexto JavaScript | 40 | 2 | INPV-01 · CLNT-02 |
 | 04 | Reflejado y almacenado | 40 | 2 | INPV-01 · INPV-02 |
-| 05 | DOM XSS: fuentes y sumideros | 55 | 4 | CLNT-01 · CLNT-02 |
+| 05 | DOM XSS: fuentes y sumideros | 65 | 5 | CLNT-01 · CLNT-02 · CLNT-11 |
 | 06 | Saltarse filtros débiles | 50 | 3 | INPV-01 |
-| 07 | Content Security Policy (CSP) | 45 | 2 | CONF-12 |
-| 08 | Defensas: codificar, CSP y Trusted Types | 50 | 3 | INPV-01 · CONF-12 · CLNT-01 |
-| 09 | Nivel examen | 45 | 2 | INPV-02 |
+| 07 | Content Security Policy (CSP) | 45 | 2 | CONF-12 · CLNT-02 |
+| 08 | Defensas: codificar, CSP y Trusted Types | 50 | 3 | INPV-01 · CLNT-01 · CONF-12 · SESS-02 |
+| 09 | Nivel examen | 45 | 2 | INPV-02 · INPV-01 |
+
+La sesión 05 cierra con **«Ofertas por postMessage»**: un `message` sin comprobar `event.origin`. En root el filtro busca `javascript:` con una expresión regular, pero el parser de URL del navegador (WHATWG) elimina tabuladores y saltos de línea en cualquier punto, así que `java\tscript:` pasa el filtro y se ejecuta igual.
 
 La sesión 08 da la vuelta al juego: en lugar de atacar, escribes la función de codificación, la CSP o la política de Trusted Types, y el laboratorio lanza contra ella los payloads de las sesiones anteriores.
 
 ## <img src="docs/assets/icons/shield-check.svg" width="20" height="20" valign="middle"/> Auditorías
 
-Tres páginas en caja negra con varios parámetros. Sigues el método de la WSTG (localizar entradas, inyectar un canario, ver dónde se refleja, elegir el contexto, confirmar) y capturas usuario y root.
+Tres páginas en caja negra con varios parámetros. Sigues el método de la WSTG (localizar entradas, inyectar un canario, ver dónde se refleja, elegir el contexto, confirmar) y capturas usuario y root. Cada auditoría es una **tarjeta de tareas**: los pasos se tachan y se guardan, el estado pasa de pendiente a en curso y hecha, y con «Planificar hoy» entra en el calendario del resumen.
 
 | Auditoría | Prueba | Superficie |
 |---|---|---|
@@ -142,13 +145,13 @@ Tres páginas en caja negra con varios parámetros. Sigues el método de la WSTG
 
 | Vista | Ruta | Qué hace |
 |---|---|---|
-| **Resumen** | `#/` | Flags, XP y rango, siguiente sesión, actividad y calendario de estudio |
+| **Resumen** | `#/` | Flags, XP y rango, siguiente sesión, actividad y calendario de estudio (sesiones y auditorías) |
 | **Sesiones** | `#/sesiones` | Las 9 sesiones con su avance y duración |
 | **Sesión** | `#/s/s01` … `#/s/s09` | Objetivo, teoría, retos y recursos de la sesión |
-| **Reto** | `#/s/s01/c/s01-buscar` … | Código vulnerable, campo de payload, caja de arena, consola, flags, pistas y defensa |
-| **Auditoría** | `#/auditoria` · `#/a/a01` … | Las tres auditorías WSTG con alcance, método y su reto |
+| **Reto** | `#/s/s01/c/s01-buscar` … | Código vulnerable, campo de payload, caja de arena con pestañas **Página / Respuesta HTML**, consola, flags, pistas y defensa |
+| **Auditoría** | `#/auditoria` · `#/a/a01` … | Las tres auditorías WSTG con alcance, reto y la metodología como lista de tareas con progreso |
 | **Contextos** | `#/contextos` | Chuleta de los 8 contextos: qué rompe cada uno y cómo se defiende |
-| **Recursos** | `#/recursos` | Enlaces oficiales filtrables por tipo |
+| **Recursos** | `#/recursos` | Enlaces oficiales filtrables por tipo, con el número de enlaces en cada pestaña |
 | **Mapa WSTG** | `#/wstg` | Las pruebas WSTG que cubre el laboratorio y en qué retos se practican |
 | **Ajustes** | `#/ajustes` | Tema, color de acento, idioma, exportar, importar y borrar |
 
@@ -158,18 +161,26 @@ Tres páginas en caja negra con varios parámetros. Sigues el método de la WSTG
 |---|---|---|
 | Resumen | <img src="docs/img/readme/dark-resumen.png" width="400" alt="Resumen en tema oscuro"/> | <img src="docs/img/readme/light-resumen.png" width="400" alt="Resumen en tema claro"/> |
 | Reto | <img src="docs/img/readme/dark-reto.png" width="400" alt="Reto en tema oscuro"/> | <img src="docs/img/readme/light-reto.png" width="400" alt="Reto en tema claro"/> |
+| Respuesta HTML | <img src="docs/img/readme/dark-respuesta.png" width="400" alt="Pestaña Respuesta HTML en tema oscuro, con el reflejo resaltado"/> | <img src="docs/img/readme/light-respuesta.png" width="400" alt="Pestaña Respuesta HTML en tema claro, con el reflejo resaltado"/> |
 | Sesión | <img src="docs/img/readme/dark-sesion.png" width="400" alt="Sesión en tema oscuro"/> | <img src="docs/img/readme/light-sesion.png" width="400" alt="Sesión en tema claro"/> |
 | Auditoría | <img src="docs/img/readme/dark-auditoria.png" width="400" alt="Auditorías en tema oscuro"/> | <img src="docs/img/readme/light-auditoria.png" width="400" alt="Auditorías en tema claro"/> |
 | Contextos | <img src="docs/img/readme/dark-contextos.png" width="400" alt="Chuleta de contextos en tema oscuro"/> | <img src="docs/img/readme/light-contextos.png" width="400" alt="Chuleta de contextos en tema claro"/> |
 | Recursos | <img src="docs/img/readme/dark-recursos.png" width="400" alt="Recursos en tema oscuro"/> | <img src="docs/img/readme/light-recursos.png" width="400" alt="Recursos en tema claro"/> |
 | Ajustes | <img src="docs/img/readme/dark-ajustes.png" width="400" alt="Ajustes en tema oscuro"/> | <img src="docs/img/readme/light-ajustes.png" width="400" alt="Ajustes en tema claro"/> |
+| Ayuda | <img src="docs/img/readme/dark-ayuda.png" width="400" alt="Ayuda y atajos en tema oscuro"/> | <img src="docs/img/readme/light-ayuda.png" width="400" alt="Ayuda y atajos en tema claro"/> |
 
 **Móvil**
 
 <p align="center">
   <img src="docs/img/readme/movil-resumen.png" width="200" alt="Resumen en móvil"/>
   <img src="docs/img/readme/movil-reto.png" width="200" alt="Reto en móvil"/>
-  <img src="docs/img/readme/movil-reto-caja.png" width="200" alt="Consola y flags en móvil"/>
+  <img src="docs/img/readme/movil-reto-caja.png" width="200" alt="Respuesta HTML, consola y flags en móvil"/>
+</p>
+
+**Interfaz en inglés**
+
+<p align="center">
+  <img src="docs/img/readme/en-light-reto.png" width="600" alt="Reto de la sesión 7 con la interfaz en inglés"/>
 </p>
 
 ## <img src="docs/assets/icons/rocket.svg" width="20" height="20" valign="middle"/> Arranque rápido
@@ -186,12 +197,12 @@ La caja de arena es un documento aparte (`sandbox.html`), así que hay que servi
 | Comando | Qué hace |
 |---|---|
 | `npm run build` | Compila `src/` en `dist/index.html` (estilos, iconos y tipografías incrustados) y copia `sandbox.html` |
-| `npm test` | Contenido coherente, bilingüe, sin código que toque cookies ni red, y CSP del HTML compilado |
-| `npm run test:e2e` | Playwright: cada flag con su solución de referencia, ninguna con texto inofensivo, todas las vistas y exportar/importar/borrar |
-| `npm run links` | Comprueba que responden todos los enlaces (necesita red) |
-| `npm run capturas` | Regenera las capturas de pantalla |
+| `npm test` | Contenido coherente y bilingüe, saneado del estado guardado, sin código que toque cookies ni red, CSP del HTML compilado y enlaces WSTG fijados |
+| `npm run test:e2e` | Playwright: cada flag con su solución de referencia, ninguna con texto inofensivo, todas las vistas, exportar/importar/borrar y los componentes de interfaz (pestañas, Respuesta HTML, tareas, calendario, avisos, sin desbordes de 320 a 1440 px) |
+| `npm run links` | Comprueba que responden todos los enlaces y que ninguno es una redirección blanda a la portada (necesita red) |
+| `npm run capturas` | Regenera las capturas de `docs/img/readme` |
 
-Requisitos: Node.js 20 o posterior. Las pruebas E2E necesitan `npm ci` y Chromium (`npx playwright install chromium`).
+Requisitos: Node.js 20 o posterior. Las pruebas E2E necesitan `npm ci` y Chromium (`npx playwright install chromium`). Si ya tienes Chrome y no puedes descargar el de Playwright, apunta a él con `PW_CHROMIUM=/ruta/a/chrome`.
 
 ## <img src="docs/assets/icons/network.svg" width="20" height="20" valign="middle"/> Arquitectura
 
@@ -209,14 +220,15 @@ flowchart LR
 
 - **Motor de retos.** Cada reto construye su página ficticia con el payload y un filtro (`html`, `stripScript`, `blockEvents`, `noParens`…). La app la manda por `postMessage` a `sandbox.html`, que la escribe con `document.write` dentro de un iframe `sandbox="allow-scripts"` sin `allow-same-origin`: el código inyectado tiene un origen opaco y no ve ni la app ni su almacenamiento.
 - **Detección.** Un gancho envuelve `alert`, `print`, `confirm` y `prompt` y añade `solved()`. Un «bot» pasa el ratón, enfoca y pulsa cada elemento para disparar eventos como `onmouseover` u `onfocus`. La flag se deriva del reto y la variante.
-- **Diseño**: barra lateral, sombras suaves sin bordes, contraste de 7:1 o más, tema claro y oscuro, 7 colores de acento (azul eléctrico por defecto), español e inglés, iconos Lucide. Respeta `prefers-reduced-motion`.
-- **Estado**: flags, XP, pistas abiertas y borradores de payload en `localStorage`, con exportar, importar y borrado confirmado.
+- **Diseño**: barra lateral, sombras suaves sin bordes, contraste de 7:1 o más, tema claro y oscuro, 7 colores de acento (azul eléctrico por defecto), español e inglés, iconos Lucide y componentes de Pin UI (interruptor de tema, buscador, pestañas líquidas, tarjeta de tareas, calendario). Los avisos se apilan (como mucho 3), se pausan al pasar el ratón y se descartan deslizando. Respeta `prefers-reduced-motion`. Las decisiones, con las heurísticas de Nielsen que resuelve cada una, están en [docs/DISENO.md](docs/DISENO.md).
+- **Estado**: flags, XP, pistas abiertas, notas, plan del calendario, pasos de auditoría y borradores de payload en `localStorage`. Al cargar o importar, todo se valida contra los retos que existen (ids, índices de paso, tipos), con exportar, importar y borrado confirmado.
 
 ## <img src="docs/assets/icons/flask-conical.svg" width="20" height="20" valign="middle"/> Calidad
 
 - **node:test**: cada reto tiene código, tres pistas, defensa, prueba WSTG válida y solución de referencia de usuario y de root; todos los textos están en los dos idiomas; ninguna línea toca `document.cookie`, `fetch`, `XMLHttpRequest`, `sendBeacon`, `WebSocket` ni teclado; la caja usa `allow-scripts` sin `allow-same-origin` y su CSP corta la red.
-- **Playwright**: las 52 flags se capturan con su solución de referencia y ninguna con una entrada inofensiva; todas las vistas en español e inglés, buscador y ayuda sin errores; exportar, borrar escribiendo `BORRAR` e importar; ninguna petición sale del origen.
-- **Enlaces**: 60 de 60 responden.
+- **Playwright**: las 54 flags se capturan con su solución de referencia y ninguna con una entrada inofensiva; todas las vistas en español e inglés, buscador y ayuda sin errores; exportar, borrar escribiendo `BORRAR` e importar; ninguna petición sale del origen.
+- **Interfaz** (`tests/ui.test.mjs`): las pestañas líquidas filtran de verdad, Respuesta HTML resalta cada canario, la tarjeta de tareas guarda pasos y planifica, el calendario acepta auditorías, las notas sobreviven a recargar, los avisos se apilan y se descartan deslizando, y nada desborda ni se recorta de 320 a 1440 px.
+- **Enlaces**: 62 enlaces. Las pruebas WSTG apuntan a la **v4.2 fijada** (`wstg.owasp.org/v4.2/…`): las URL `…/latest/…` de owasp.org redirigen hoy a la portada y la «latest» se ha renumerado, así que un enlace sin versión acaba roto aunque responda 200. CONF-12 (CSP) no está publicada en la v4.2 y se enlaza al commit fijado de GitHub. El comprobador marca como fallo cualquier redirección blanda de una página profunda a la portada.
 
 ## <img src="docs/assets/icons/shield-check.svg" width="20" height="20" valign="middle"/> Seguridad y privacidad
 
@@ -232,7 +244,7 @@ Las listas de payloads no se copian en el laboratorio: se enlazan.
 
 - [payload-box/xss-payload-list](https://github.com/payload-box/xss-payload-list)
 - [OWASP · Cross Site Scripting Prevention Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html)
-- [OWASP Web Security Testing Guide](https://owasp.org/www-project-web-security-testing-guide/)
+- [OWASP Web Security Testing Guide](https://wstg.owasp.org/)
 - [PortSwigger Web Security Academy · Cross-site scripting](https://portswigger.net/web-security/cross-site-scripting)
 
 ## <img src="docs/assets/icons/folder-tree.svg" width="20" height="20" valign="middle"/> Estructura
@@ -242,7 +254,7 @@ xss-lab/
 ├── 🧩 src/
 │   ├── index.html                Plantilla con la CSP
 │   ├── sandbox.html              Caja de arena: gancho de detección y CSP sin red
-│   ├── data.js                   9 sesiones · 3 auditorías · 26 retos · recursos · WSTG
+│   ├── data.js                   9 sesiones · 3 auditorías · 27 retos · recursos · WSTG
 │   ├── engine.js                 Filtros, construcción de páginas, caja de arena y flags
 │   ├── app.js                    Vistas, componentes y eventos
 │   ├── state.js · core.js        Progreso, XP, rangos y utilidades
@@ -251,8 +263,9 @@ xss-lab/
 │   └── pin.css                   Componentes de Pin UI
 ├── 📦 vendor/                    Iconos Lucide (ISC) y tipografías Geist (OFL)
 ├── 🛠️ scripts/                    build.mjs · links.mjs · capturas.mjs
-├── 🧪 tests/                      data · repo · e2e (Playwright)
-├── 📄 docs/                       Capturas e iconos del README
+├── 🧪 tests/                      data · state · repo · e2e y ui (Playwright)
+├── 📄 docs/                       DISENO.md, capturas e iconos del README
+├── 📝 CHANGELOG.md                Cambios por versión
 ├── ⚙️ .github/workflows/          ci.yml
 └── ▲ vercel.json                 Build y cabeceras de seguridad
 ```
