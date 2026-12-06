@@ -1,0 +1,533 @@
+/* XSS Lab · vistas y eventos. Depende de data.js, engine.js, state.js, core.js y about.js. */
+"use strict";
+
+indexChallenges();
+S = cleanState(store.get(DKEY));
+
+const SC_CATS = [
+  ["session", () => tx("Sesiones", "Sessions"), "layers"],
+  ["challenge", () => tx("Retos", "Challenges"), "flag"],
+  ["audit", () => tx("Auditoría", "Audit"), "crosshair"],
+  ["context", () => tx("Contextos", "Contexts"), "braces"],
+  ["res", () => tx("Recursos", "Resources"), "library"],
+  ["wstg", () => "WSTG", "shield-check"],
+  ["page", () => tx("Páginas", "Pages"), "layout-dashboard"],
+  ["action", () => tx("Acciones", "Actions"), "sliders-horizontal"],
+];
+let scOn = new Set(SC_CATS.map(c => c[0])), scCleared = null;
+const KIND_ICON = { doc: "book-open", video: "circle-play", lab: "flask-conical", wstg: "shield-check", tool: "wrench", course: "graduation-cap", src: "code" };
+
+function scItems() {
+  const it = [], add = (key, cat, icon, label, sub, run) => it.push({ key, cat, icon, label, sub, run, hay: fold(label + " " + (sub || "")) });
+  PAGES.forEach(p => add("p:" + p.id, "page", p.icon, p.label(), "", () => go(p.hash)));
+  SESSIONS.forEach(x => add("s:" + x.id, "session", x.icon, `${sNum(x)} · ${T(x.title)}`, T(x.goal), () => go("#/s/" + x.id)));
+  SESSIONS.forEach(x => (x.ch || []).forEach(c => add("c:" + c.id, "challenge", "flag", T(c.t), `${sNum(x)} · ${c.kind}`, () => go("#/s/" + x.id + "/c/" + c.id))));
+  AUDITS.forEach(x => { x._audit = true; add("au:" + x.id, "audit", x.icon, `${sNum(x)} · ${T(x.title)}`, T(x.goal), () => go("#/a/" + x.id)); });
+  CONTEXTS.forEach(c => add("cx:" + c.id, "context", c.icon, T(c.n), c.ex, () => go("#/contextos", { hl: c.id })));
+  Object.entries(RES).forEach(([k, r]) => add("r:" + k, "res", KIND_ICON[r.k] || "link", T(r.t), r.s, () => window.open(r.u, "_blank", "noopener")));
+  Object.entries(WSTG_T).forEach(([k, w]) => add("w:" + k, "wstg", "shield-check", `WSTG-${k} · ${T(w.n)}`, "", () => go("#/wstg", { hl: k })));
+  add("act:theme", "action", settings.theme === "dark" ? "sun" : "moon", themeLabel(), "Shift+T", toggleTheme);
+  add("act:lang", "action", "languages", tx("Switch to English", "Cambiar a español"), "", () => setLang(LANG === "es" ? "en" : "es"));
+  add("act:export", "action", "download", tx("Exportar progreso (.json)", "Export progress (.json)"), "", exportJson);
+  add("act:import", "action", "upload", tx("Importar progreso", "Import progress"), "", () => go("#/ajustes", { focusDz: true }));
+  add("act:help", "action", "circle-help", tx("Ayuda y atajos de teclado", "Help and keyboard shortcuts"), "?", openHelp);
+  return it;
+}
+
+const PAGES = [
+  { id: "home", hash: "#/", icon: "layout-dashboard", label: () => tx("Resumen", "Overview") },
+  { id: "sessions", hash: "#/sesiones", icon: "layers", label: () => tx("Sesiones", "Sessions") },
+  { id: "audits", hash: "#/auditoria", icon: "crosshair", label: () => tx("Auditoría", "Audit") },
+  { id: "contexts", hash: "#/contextos", icon: "braces", label: () => tx("Contextos", "Contexts") },
+  { id: "res", hash: "#/recursos", icon: "library", label: () => tx("Recursos", "Resources") },
+  { id: "wstg", hash: "#/wstg", icon: "shield-check", label: () => tx("Mapa WSTG", "WSTG map") },
+  { id: "settings", hash: "#/ajustes", icon: "settings", label: () => tx("Ajustes", "Settings") },
+  { id: "about", hash: "#/acerca", icon: "info", label: () => tx("Acerca de", "About"), tab: false },
+];
+
+function route() {
+  const h = location.hash.replace(/^#\/?/, ""), [a, b, c, d] = h.split("/");
+  if (a === "s" && SESSIONS.some(x => x.id === b)) {
+    if (c === "c" && d && chById(d)) return { name: "challenge", sid: b, cid: d };
+    return { name: "session", id: b };
+  }
+  if (a === "a" && AUDITS.some(x => x.id === b)) {
+    if (c === "c" && d && chById(d)) return { name: "challenge", sid: b, cid: d, audit: true };
+    return { name: "audit", id: b };
+  }
+  return { name: { sesiones: "sessions", auditoria: "audits", contextos: "contexts", recursos: "res", wstg: "wstg", ajustes: "settings", acerca: "about" }[a] || "home" };
+}
+let NAV_OPTS = {}, firstRender = true;
+function go(hash, opts = {}) { NAV_OPTS = opts; const cur = location.hash || "#/"; if (cur === hash) render(); else location.hash = hash; }
+addEventListener("hashchange", () => render());
+const UI = { sessFilter: "all", auditFilter: "all", resKind: "all", resQ: "", variant: {}, drafts: {} };
+
+const meter = (p, label) => `<div class="meter ${p >= 1 ? "full" : ""}" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(p * 100)}" aria-label="${esc(label)}"><i data-sty="--p:${p.toFixed(3)}"></i></div>`;
+const shortDate = d => parseYmd(d).toLocaleDateString(locale(), { day: "numeric", month: "short" });
+const NEWTAB = () => `<span class="sr">${tx(" (se abre en otra pestaña)", " (opens in a new tab)")}</span>`;
+const KIND_NAME = { doc: () => tx("Documentación", "Docs"), video: () => tx("Vídeos", "Videos"), lab: () => tx("Laboratorios", "Labs"), wstg: () => "WSTG", tool: () => tx("Herramientas", "Tools"), course: () => tx("Cursos", "Courses"), src: () => tx("Código", "Source") };
+const resRow = (r, extra = "") => `<a class="lk" href="${esc(r.u)}" target="_blank" rel="noopener noreferrer"><span class="ico">${ic(KIND_ICON[r.k] || "link", "sm")}</span><span class="tx"><b>${esc(T(r.t))}</b><span>${extra}${esc(r.s)}</span></span><span class="ext">${ic("external-link", "sm")}</span>${NEWTAB()}</a>`;
+const wstgLink = k => `<a class="pill mono" href="${esc(WSTG_T[k].u)}" target="_blank" rel="noopener noreferrer" title="${esc(T(WSTG_T[k].n))}">WSTG-${k}<span class="sr"> · ${esc(T(WSTG_T[k].n))}</span>${NEWTAB()}</a>`;
+function wstgCov() {
+  return WSTG_CATS.map(([c, name]) => {
+    const ids = Object.keys(WSTG_T).filter(k => k.startsWith(c + "-"));
+    const done = ids.filter(k => [...SESSIONS, ...AUDITS].some(x => (x.wstg || []).includes(k) && sStat(x).st === "done"));
+    return { c, name, ids, done };
+  }).filter(r => r.ids.length);
+}
+const head = (eyebrowIcon, eyebrow, title, lead, extra = "") => `<header class="ph"><div class="grow"><span class="eyebrow">${ic(eyebrowIcon, "sm")} ${eyebrow}</span><h1>${title}</h1>${lead ? `<p class="lead">${lead}</p>` : ""}${extra}</div></header>`;
+
+function sessCard(x) {
+  const s = sStat(x), pl = planOf(x.id).filter(d => d >= ymd(new Date()))[0];
+  return `<a class="sesc ${s.st}" href="#/s/${x.id}">
+    <span class="top-r"><span class="n">${sNum(x)}</span>${s.st === "done" ? `<span class="pill ok">${ic("circle-check", "sm")}${tx("Hecha", "Done")}</span>` : s.st === "doing" ? `<span class="pill warn">${tx("En curso", "In progress")}</span>` : ""}<span class="si">${ic(x.icon)}</span></span>
+    <h3>${esc(T(x.title))}</h3>
+    ${meter(s.pct, `${sNum(x)}: ${s.d} ${tx("de", "of")} ${s.n} ${tx("flags", "flags")}`)}
+    <span class="meta"><span class="num">${s.solved}/${s.total} ${tx("retos", "challenges")}</span><span class="num">${pl ? `${ic("calendar-days", "xs")} ${esc(shortDate(pl))} · ` : ""}${x.mins} min</span></span>
+  </a>`;
+}
+function auditCard(x) {
+  x._audit = true;
+  const s = sStat(x);
+  return `<a class="sesc ${s.st}" href="#/a/${x.id}">
+    <span class="top-r"><span class="n">${sNum(x)}</span>${s.st === "done" ? `<span class="pill ok">${ic("circle-check", "sm")}${tx("Hecha", "Done")}</span>` : s.st === "doing" ? `<span class="pill warn">${tx("En curso", "In progress")}</span>` : ""}<span class="si">${ic(x.icon)}</span></span>
+    <h3>${esc(T(x.title))}</h3>
+    ${meter(s.pct, `${sNum(x)}`)}
+    <span class="meta"><span class="num">${s.solved}/${s.total}</span><span class="num">${x.mins} min</span></span>
+  </a>`;
+}
+
+function viewHome() {
+  const t = totals(), nx = nextSession(), C = 2 * Math.PI * 62, cov = wstgCov(), pct = Math.round(t.pct * 100);
+  const hello = t.d === 0 ? tx("Empieza por la sesión 1: qué es XSS y tu primer payload en el cuerpo HTML.", "Start with session 1: what XSS is and your first payload in the HTML body.")
+    : t.done === SESSIONS.length ? tx("Has completado las sesiones guiadas. Entra en Auditoría o repasa la chuleta de contextos.", "You finished the guided sessions. Open Audit or review the contexts cheat sheet.")
+    : tx(`Llevas ${t.flags} de ${t.flagsMax} flags y ${t.xp} XP. Sigue donde lo dejaste.`, `You have ${t.flags} of ${t.flagsMax} flags and ${t.xp} XP. Pick up where you left off.`);
+  return `${head("bug", "XSS Lab", tx("Aprende Cross-Site Scripting", "Learn Cross-Site Scripting"), esc(hello))}
+  <section class="card hero-banner" aria-labelledby="hero-t">
+    <div class="hero-copy"><span class="eyebrow">${ic("bug", "sm")} ${tx("Laboratorio · eWPT", "Lab · eWPT")}</span>
+      <h2 id="hero-t">XSS Lab</h2>
+      <p class="lead">${tx(`${ALL_CH.length} retos con flag de usuario y de root. Los payloads solo corren en una caja de arena aislada y la única prueba es un alert(), print() o solved(). Sin red y sin datos reales.`, `${ALL_CH.length} challenges with a user and a root flag. Payloads only run in an isolated sandbox and the only proof is an alert(), print() or solved(). No network and no real data.`)}</p>
+      <div class="cta">${nx ? `<a class="btn" href="#/s/${nx.id}">${ic("play", "sm")}${sStat(nx).st === "doing" ? tx("Continuar", "Continue") : tx("Empezar", "Start")}: ${sNum(nx)}</a>` : `<a class="btn" href="#/auditoria">${ic("crosshair", "sm")}${tx("Ir a Auditoría", "Go to Audit")}</a>`}
+      <a class="btn btn-ghost" href="#/contextos">${ic("braces", "sm")}${tx("Chuleta de contextos", "Contexts cheat sheet")}</a></div>
+    </div>
+  </section>
+  <div class="split" data-sty="margin-top:18px">
+    <div class="stack">
+      <section class="card" aria-labelledby="h-prog">
+        <h2 id="h-prog" class="sr">${tx("Tu progreso", "Your progress")}</h2>
+        <div class="hero">
+          <div class="ring" role="img" aria-label="${tx(`Progreso: ${pct} %`, `Progress: ${pct}%`)}"><svg viewBox="0 0 148 148" aria-hidden="true"><circle class="trk" cx="74" cy="74" r="62"/><circle class="val" cx="74" cy="74" r="62" stroke-dasharray="${C.toFixed(2)}" stroke-dashoffset="${(C * (1 - t.pct)).toFixed(2)}"/></svg><div class="c" aria-hidden="true"><b>${pct}%</b><span>${tx("del ciclo", "of the path")}</span></div></div>
+          <div class="stats">
+            <div class="stat"><b>${t.done}<span class="muted small">/${SESSIONS.length}</span></b><span>${tx("Sesiones hechas", "Sessions done")}</span></div>
+            <div class="stat"><b>${t.flags}<span class="muted small">/${t.flagsMax}</span></b><span>${tx("Flags", "Flags")}</span></div>
+            <div class="stat"><b class="tm">${t.xp} XP</b><span>${esc(T(t.lvl.name))}</span></div>
+            <div class="stat"><b>${t.days}</b><span>${t.days === 1 ? tx("Día con actividad", "Day with activity") : tx("Días con actividad", "Days with activity")}</span></div>
+          </div>
+        </div>
+        ${nx ? `<a class="next" href="#/s/${nx.id}"><span class="ico">${ic(nx.icon)}</span><span class="grow"><small>${sStat(nx).st === "doing" ? tx("Sigue con", "Continue with") : tx("Siguiente sesión", "Next session")} · ${sNum(nx)} · ${nx.mins} min</small><b>${esc(T(nx.title))}</b></span>${ic("arrow-right")}</a>`
+          : `<p class="next"><span class="ico">${ic("trophy")}</span><b>${tx("Sesiones completas", "Sessions complete")}</b></p>`}
+      </section>
+      <section aria-labelledby="h-cyc"><div class="h2row">${ic("layers")}<h2 id="h-cyc">${tx("Las sesiones", "The sessions")}</h2><span class="grow"></span><a class="btn btn-ghost btn-sm" href="#/sesiones">${tx("Ver todas", "View all")}${ic("chevron-right", "sm")}</a></div>
+        <div class="cycle">${SESSIONS.map(sessCard).join("")}</div></section>
+    </div>
+    <div class="stack">
+      ${calendarHtml()}
+      <section class="card" aria-labelledby="h-cov"><div class="h2row">${ic("shield-check")}<h2 id="h-cov">${tx("Pruebas WSTG", "WSTG tests")}</h2></div>
+        <ul class="cov">${cov.map(r => `<li><span class="grow"><b>${r.c}</b> · ${esc(T(r.name))}</span><span class="num">${r.done.length}/${r.ids.length}</span></li>`).join("")}</ul>
+        <a class="btn btn-ghost btn-sm" href="#/wstg">${tx("Abrir mapa", "Open map")}${ic("chevron-right", "sm")}</a>
+      </section>
+    </div>
+  </div>`;
+}
+
+function viewSessions() {
+  const f = UI.sessFilter;
+  const list = SESSIONS.filter(x => f === "all" || sStat(x).st === f);
+  return `${head("layers", tx("Contenido", "Content"), tx("Sesiones", "Sessions"), tx(`${SESSIONS.length} sesiones del concepto al nivel eWPT. Cada reto da flag de usuario y de root.`, `${SESSIONS.length} sessions from the idea to eWPT level. Each challenge has a user and a root flag.`))}
+  ${ltabsHtml({ id: "sf", label: tx("Filtrar sesiones", "Filter sessions"), items: [["all", tx("Todas", "All"), String(SESSIONS.length)], ["doing", tx("En curso", "In progress"), String(SESSIONS.filter(x => sStat(x).st === "doing").length)], ["done", tx("Hechas", "Done"), String(SESSIONS.filter(x => sStat(x).st === "done").length)], ["todo", tx("Por hacer", "To do"), String(SESSIONS.filter(x => sStat(x).st === "todo").length)]], cur: f, act: "sess-filter" })}
+  <div class="cycle">${list.map(sessCard).join("") || `<p class="muted">${tx("Nada en este filtro.", "Nothing in this filter.")}</p>`}</div>`;
+}
+
+function viewAudits() {
+  AUDITS.forEach(x => { x._audit = true; });
+  return `${head("crosshair", tx("Práctica", "Practice"), tx("Auditoría", "Audit"), tx("Mini-auditorías independientes al estilo WSTG, sin el andamiaje de las sesiones.", "Independent WSTG-style mini-audits, without the session scaffolding."))}
+  <div class="cycle">${AUDITS.map(auditCard).join("")}</div>`;
+}
+
+function chRow(x, c, audit) {
+  const f = flagsOf(c.id), href = audit ? `#/a/${x.id}/c/${c.id}` : `#/s/${x.id}/c/${c.id}`;
+  const st = f.u && f.r ? "done" : (f.u || f.r) ? "doing" : "todo";
+  return `<a class="chrow ${st}" href="${href}"><span class="ch-ic">${ic(f.u && f.r ? "circle-check" : "flag")}</span><span class="grow"><b>${esc(T(c.t))}</b><span class="muted small">${kindName(c.kind)} · ${ctxName(c.ctx)} · WSTG-${c.wstg}</span></span><span class="flags-mini"><span class="${f.u ? "on" : ""}">U</span><span class="${f.r ? "on root" : "root"}">R</span></span></a>`;
+}
+
+function viewSession(id) {
+  const x = SESSIONS.find(s => s.id === id); if (!x) return viewSessions();
+  const s = sStat(x), i = SESSIONS.indexOf(x), prev = SESSIONS[i - 1], next = SESSIONS[i + 1];
+  return `${head(x.icon, `${tx("Sesión", "Session")} ${pad2(i + 1)} ${tx("de", "of")} ${pad2(SESSIONS.length)}`, esc(T(x.title)), esc(T(x.goal)), `<div class="ph-a">${meter(s.pct, sNum(x))}<span class="num">${s.d}/${s.n} flags · ${x.mins} min</span></div>`)}
+  <div class="split">
+    <div class="stack">
+      <section class="card" aria-labelledby="h-th"><div class="h2row">${ic("book-open")}<h2 id="h-th">${tx("Teoría", "Theory")}</h2></div>
+        ${x.theory.map(t => `<p class="theory">${esc(T(t))}</p>`).join("")}
+        <div class="pills">${(x.wstg || []).map(wstgLink).join("")}</div>
+      </section>
+      <section class="card" aria-labelledby="h-ch"><div class="h2row">${ic("flag")}<h2 id="h-ch">${tx("Retos", "Challenges")}</h2><span class="grow"></span><span class="num">${s.solved}/${s.total}</span></div>
+        <div class="chlist">${(x.ch || []).map(c => chRow(x, c, false)).join("")}</div>
+      </section>
+      ${(x.res || []).length ? `<section class="card" aria-labelledby="h-rs"><div class="h2row">${ic("library")}<h2 id="h-rs">${tx("Recursos de la sesión", "Session resources")}</h2></div>${x.res.map(k => RES[k] ? resRow(RES[k]) : "").join("")}</section>` : ""}
+    </div>
+    <div class="stack">
+      <section class="card" aria-labelledby="h-nt"><div class="h2row">${ic("notebook-pen")}<h2 id="h-nt">${tx("Notas", "Notes")}</h2><span class="grow"></span><span class="small faint" data-note-st></span></div>
+        <div class="notes"><textarea data-note="${x.id}" rows="8" placeholder="${tx("Apuntes de esta sesión…", "Notes for this session…")}">${esc(S.notes[x.id] || "")}</textarea></div>
+      </section>
+    </div>
+  </div>
+  <nav class="pager">${prev ? `<a class="btn btn-ghost" href="#/s/${prev.id}">${ic("chevron-left", "sm")}${sNum(prev)}</a>` : `<span></span>`}${next ? `<a class="btn" href="#/s/${next.id}">${sNum(next)}${ic("chevron-right", "sm")}</a>` : `<span></span>`}</nav>`;
+}
+
+function viewAudit(id) {
+  const x = AUDITS.find(s => s.id === id); if (!x) return viewAudits();
+  x._audit = true;
+  const s = sStat(x);
+  return `${head(x.icon, tx("Auditoría", "Audit"), esc(T(x.title)), esc(T(x.goal)))}
+  <div class="split">
+    <section class="card" aria-labelledby="h-sc"><div class="h2row">${ic("target")}<h2 id="h-sc">${tx("Alcance", "Scope")}</h2></div><p>${esc(T(x.brief))}</p><div class="pills" data-sty="margin-top:10px">${(x.wstg || []).map(wstgLink).join("")}</div></section>
+    <section class="card" aria-labelledby="h-st"><div class="h2row">${ic("list-checks")}<h2 id="h-st">${tx("Metodología", "Method")}</h2></div><ol class="steps">${(x.steps || []).map(t => `<li>${esc(T(t))}</li>`).join("")}</ol></section>
+  </div>
+  <section class="card" data-sty="margin-top:14px" aria-labelledby="h-ch"><div class="h2row">${ic("flag")}<h2 id="h-ch">${tx("Tareas", "Tasks")}</h2><span class="num">${s.solved}/${s.total}</span></div>
+    <div class="chlist">${(x.ch || []).map(c => chRow(x, c, true)).join("")}</div>
+  </section>`;
+}
+
+/* ---------- reto: laboratorio ---------- */
+const LOG_MAX = 60;
+const KIND_N = { reflected: L("Reflejado", "Reflected"), stored: L("Almacenado", "Stored"), dom: L("DOM", "DOM"), defense: L("Defensa", "Defence") };
+const CTX_N = { html: L("cuerpo HTML", "HTML body"), rcdata: "RCDATA", attr: L("atributo", "attribute"), url: "URL", js: L("cadena JS", "JS string"), tpl: L("plantilla JS", "JS template"), dom: L("sumidero DOM", "DOM sink"), eval: "eval", audit: L("caja negra", "black box") };
+const VIC = { u: "user-round", r: "crown" };
+const kindName = k => T(KIND_N[k] || k), ctxName = c => T(CTX_N[c] || c);
+const variantOf = cid => UI.variant[cid] || (hasFlag(cid, "u") && !hasFlag(cid, "r") ? "r" : "u");
+function flagBadge(id, k) {
+  const on = hasFlag(id, k), label = k === "u" ? tx("Usuario", "User") : "Root";
+  return `<div class="flagbox ${on ? "solved" : ""} ${k === "r" ? "root" : ""}"><span class="tag">${ic(VIC[k], "sm")}${label}</span>${on ? `<span class="ok">${ic("circle-check", "sm")}${tx("Capturada", "Captured")}</span><code class="mono flag-code">${esc(flagOf(id, k))}</code>` : `<span class="muted small">${tx("Pendiente", "Pending")}</span>`}</div>`;
+}
+function fieldHint(c) {
+  const w = c.field.where;
+  return {
+    param: tx(`Va en la URL como ?${c.field.name}=…; no hace falta codificarlo.`, `Goes in the URL as ?${c.field.name}=…; no need to encode it.`),
+    path: tx("Va en la ruta, tras la barra.", "Goes in the path, after the slash."),
+    hash: tx("Va en el fragmento, tras #. No llega al servidor.", "Goes in the fragment, after #. It never reaches the server."),
+    search: tx(`Va en la query (?${c.field.name}=…) y la lee el JavaScript de la página.`, `Goes in the query (?${c.field.name}=…) and the page's JavaScript reads it.`),
+    form: tx("Se envía por POST y se guarda o se devuelve en la respuesta.", "Sent by POST and saved or returned in the response."),
+    qs: tx("Escribe pares nombre=valor separados por &.", "Write name=value pairs separated by &."),
+    code: tx("JavaScript que se ejecuta dentro de la caja de arena.", "JavaScript that runs inside the sandbox."),
+    csp: tx("Se aplica como <meta http-equiv=\"Content-Security-Policy\">.", "Applied as <meta http-equiv=\"Content-Security-Policy\">."),
+  }[w] || "";
+}
+function viewChallenge(sid, cid) {
+  const audit = AUDITS.some(a => a.id === sid);
+  const x = audit ? AUDITS.find(a => a.id === sid) : SESSIONS.find(s => s.id === sid);
+  const c = chById(cid); if (!x || !c) return audit ? viewAudits() : viewSessions();
+  if (audit) x._audit = true;
+  const back = audit ? `#/a/${sid}` : `#/s/${sid}`, list = x.ch, i = list.indexOf(c), nextC = list[i + 1];
+  const hs = hintsSeen(c.id), hints = c.hints || [], k = variantOf(c.id), goal = c.goal || GOAL, done = hasFlag(c.id, "u") || hasFlag(c.id, "r");
+  const draft = UI.drafts[c.id + ":" + k] ?? "";
+  const isCode = c.field.where === "code" || c.field.where === "csp";
+  return `${head("flag", `${sNum(x)} · ${kindName(c.kind)} · ${ctxName(c.ctx)}`, esc(T(c.t)), esc(T(c.brief)), `<div class="ph-a"><a class="btn btn-ghost btn-sm" href="${back}">${ic("chevron-left", "sm")}${tx("Volver", "Back")}</a>${wstgLink(c.wstg)}</div>`)}
+  <div class="lab-grid">
+    <section class="card lab-main" aria-labelledby="h-lab">
+      <div class="h2row">${ic("app-window")}<h2 id="h-lab">${tx("Laboratorio", "Lab")}</h2><span class="grow"></span>
+        <div class="seg" role="group" aria-label="${tx("Variante", "Variant")}">${["u", "r"].map(v => `<button type="button" data-act="variant" data-cid="${c.id}" data-v="${v}" aria-pressed="${k === v}">${ic(VIC[v], "sm")}${v === "u" ? tx("Usuario", "User") : "Root"}${hasFlag(c.id, v) ? ic("check", "xs") : ""}</button>`).join("")}</div></div>
+      <p class="goal">${esc(T(goal[k]))}</p>
+      <div class="field"><label for="payload">${esc(T(c.field.label))}</label>
+        <textarea id="payload" class="input payload mono" rows="${isCode ? 5 : 2}" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="${esc(c.field.ph || "")}" data-cid="${c.id}" aria-describedby="pl-help">${esc(draft)}</textarea>
+        <p class="muted small" id="pl-help">${esc(fieldHint(c))} <kbd>${isMac ? "⌘" : "Ctrl"}</kbd>+<kbd>Enter</kbd> ${tx("para lanzar.", "to fire.")}</p></div>
+      <div class="row-actions">
+        <button type="button" class="btn" data-act="run-ch" data-cid="${c.id}">${ic("play", "sm")}${c.kind === "defense" ? tx("Probar defensa", "Test defence") : tx("Lanzar", "Fire")}</button>
+        <button type="button" class="btn btn-ghost" data-act="hint" data-cid="${c.id}" ${hs >= hints.length ? "disabled" : ""}>${ic("lightbulb", "sm")}${tx("Pista", "Hint")} <span class="num">${hs}/${hints.length}</span></button>
+        <button type="button" class="btn btn-ghost" data-act="show-ref" data-cid="${c.id}">${ic("eye", "sm")}${tx("Ver solución", "Show solution")}</button>
+      </div>
+      <div class="sbx-wrap" id="sbx-host"><div class="sbx-ph muted">${ic("shield", "sm")}${tx("La página simulada aparece aquí, aislada en una caja de arena sin red.", "The simulated page appears here, isolated in a sandbox with no network.")}</div></div>
+      <section class="console" aria-labelledby="h-con"><div class="h2row">${ic("terminal", "sm")}<h3 id="h-con" class="small">${tx("Consola de la caja", "Sandbox console")}</h3><span class="grow"></span><span class="faint small" id="run-st" role="status"></span></div>
+        <pre class="clog mono" id="clog" tabindex="0">${tx("Aún no has lanzado nada.", "Nothing fired yet.")}</pre></section>
+    </section>
+    <aside class="stack lab-side">
+      <section class="card" aria-labelledby="h-fl"><div class="h2row">${ic("flag")}<h2 id="h-fl">Flags</h2><span class="grow"></span><span class="num faint small">+${chPts(c).u} / +${chPts(c).r} XP</span></div>
+        ${flagBadge(c.id, "u")}${flagBadge(c.id, "r")}
+        ${nextC && isSolved(c.id) ? `<a class="btn btn-sm" data-sty="margin-top:10px" href="${audit ? "#/a/" : "#/s/"}${x.id}/c/${nextC.id}">${tx("Siguiente reto", "Next challenge")}${ic("arrow-right", "sm")}</a>` : ""}
+      </section>
+      <section class="card" aria-labelledby="h-code"><div class="h2row">${ic("code")}<h2 id="h-code">${c.ctx === "audit" ? tx("Petición de partida", "Starting request") : c.kind === "defense" ? tx("Qué tienes que proteger", "What you must protect") : tx("Código vulnerable", "Vulnerable code")}</h2><span class="grow"></span><span class="pill ${k === "r" ? "warn" : ""}">${k === "u" ? tx("usuario", "user") : "root"}</span></div>
+        <pre class="code mono">${esc(c.code[k])}</pre>
+      </section>
+      <section class="card" id="hints-box" aria-labelledby="h-hi"><div class="h2row">${ic("lightbulb")}<h2 id="h-hi">${tx("Pistas", "Hints")}</h2></div>
+        ${hs ? `<ol class="hints">${hints.slice(0, hs).map(h => `<li>${esc(T(h))}</li>`).join("")}</ol>` : `<p class="muted small">${tx("Tres niveles: idea, técnica de usuario y técnica de root. Cada una te deja más cerca.", "Three levels: idea, user technique and root technique. Each one gets you closer.")}</p>`}
+      </section>
+      <section class="card" id="why-box" aria-labelledby="h-why" ${done ? "" : "hidden"}><div class="h2row">${ic("shield-check")}<h2 id="h-why">${tx("Por qué funciona y cómo se arregla", "Why it works and how to fix it")}</h2></div>
+        <p>${esc(T(c.why))}</p>
+        <h3 class="small">${ic("wrench", "sm")}${tx("Defensa", "Defence")}</h3><p>${esc(T(c.fix))}</p>
+        <p class="small">${tx("Prueba WSTG", "WSTG test")}: ${wstgLink(c.wstg)} <span class="muted">${esc(T(WSTG_T[c.wstg].n))}</span></p>
+        <div id="ref-box" ${done ? "" : "hidden"}><h3 class="small">${tx("Solución de referencia", "Reference solution")}</h3>
+          <p class="small faint">${tx("Usuario", "User")}</p><pre class="code mono">${esc(c.ref.u)}</pre><p class="small faint">Root</p><pre class="code mono">${esc(c.ref.r)}</pre></div>
+      </section>
+      <section class="card" aria-labelledby="h-nt"><div class="h2row">${ic("notebook-pen")}<h2 id="h-nt">${tx("Notas del reto", "Challenge notes")}</h2><span class="grow"></span><span class="small faint" data-note-st></span></div>
+        <div class="notes"><textarea data-note="${c.id}" rows="4" aria-label="${tx("Notas del reto", "Challenge notes")}" placeholder="${tx("Qué probaste, qué se filtró, la petición final…", "What you tried, what got filtered, the final request…")}">${esc(S.notes[c.id] || "")}</textarea></div>
+      </section>
+    </aside>
+  </div>`;
+}
+
+function logLine(hit) {
+  if (hit.k === "call") return `✔ ${hit.fn}(${hit.arg ? JSON.stringify(hit.arg).slice(0, 80) : ""})  ← ${tx("ejecución", "execution")}`;
+  if (hit.k === "legit") return `• ${tx("script legítimo", "legit script")}: ${hit.arg || "ok"}`;
+  if (hit.k === "error") return `✖ ${hit.msg || "Error"}`;
+  if (hit.k === "csp") return `⛔ CSP ${tx("bloqueó", "blocked")} ${hit.dir}${hit.uri ? " · " + hit.uri.slice(0, 60) : ""}`;
+  return "";
+}
+let RUNNING = false;
+async function runChallenge(cid) {
+  const c = chById(cid); if (!c || RUNNING) return;
+  const ta = $("#payload"), P = ta ? ta.value : "", host = $("#sbx-host"), k = variantOf(cid); if (!host) return;
+  if (!P.trim()) { toast(tx("Escribe algo primero", "Type something first"), "triangle-alert"); ta && ta.focus(); return; }
+  let pg;
+  try { pg = c.build(P, k); } catch (e) { toast(tx("No se pudo montar la página", "Could not build the page"), "triangle-alert"); return; }
+  RUNNING = true;
+  const clog = $("#clog"), st = $("#run-st"), log = [];
+  if (clog) clog.textContent = tx("Cargando la página…", "Loading the page…");
+  if (st) st.textContent = tx("Ejecutando", "Running");
+  const hits = await runPage(host, pg, { label: T(c.t), onHit: hit => { const l = logLine(hit); if (l) { log.push(l); if (clog) clog.textContent = log.slice(-LOG_MAX).join("\n"); } } });
+  RUNNING = false;
+  const ok = c.win ? !!c.win(hits, P, k) : Hx.exec(hits);
+  if (!log.length && clog) clog.textContent = tx("Sin ejecución, errores ni bloqueos. Revisa el contexto en el código.", "No execution, errors or blocks. Check the context in the code.");
+  if (st) st.textContent = ok ? tx("Resuelto", "Solved") : tx("Sin flag", "No flag");
+  if (ok) {
+    const fresh = awardFlag(cid, k), pts = chPts(c)[k];
+    toast(fresh ? (k === "u" ? tx(`Flag de usuario · +${pts} XP`, `User flag · +${pts} XP`) : tx(`Flag de root · +${pts} XP`, `Root flag · +${pts} XP`)) : tx("Ya tenías esa flag", "You already had that flag"), k === "u" ? "flag" : "trophy");
+    if (fresh) { if (k === "u" && !hasFlag(cid, "r")) UI.variant[cid] = "r"; rerenderChallenge(); }
+  } else toast(c.kind === "defense" ? tx("Aún no: algo se ejecutó o el texto no sale exacto", "Not yet: something ran or the text is not exact") : tx("Aún no: revisa el contexto y las pistas", "Not yet: check the context and the hints"), "triangle-alert");
+}
+/* Tras ganar una flag se actualiza todo menos la caja y la consola: mover un iframe lo recargaría. */
+function rerenderChallenge() {
+  const r = route(); if (r.name !== "challenge") return render({ keepScroll: true });
+  const tmp = document.createElement("div"); tmp.innerHTML = viewChallenge(r.sid, r.cid); applySty(tmp);
+  for (const sel of [".lab-side", ".lab-main .seg", ".lab-main .goal", ".lab-main .row-actions"]) { const a = $(sel), b = $(sel, tmp); if (a && b) a.replaceWith(b); }
+  const ta = $("#payload"), t2 = $("#payload", tmp); if (ta && t2) { ta.placeholder = t2.placeholder; }
+  refreshShell();
+}
+
+function viewContexts() {
+  return `${head("braces", tx("Referencia", "Reference"), tx("Chuleta de contextos", "Contexts cheat sheet"), tx("Dónde cae tu entrada, qué la rompe y cómo se defiende. Para payloads concretos, la lista del curso está en Recursos.", "Where your input lands, what breaks it and how it is defended. For concrete payloads, the course list is in Resources."))}
+  <div class="ctx-grid">${CONTEXTS.map(c => `<section class="card ctx" id="cx-${c.id}" aria-labelledby="cxh-${c.id}"><div class="h2row">${ic(c.icon)}<h2 id="cxh-${c.id}">${esc(T(c.n))}</h2></div>
+    <pre class="code mono">${esc(c.ex)}</pre>
+    <p><b>${tx("Lo rompe", "Breaks it")}:</b> ${esc(T(c.br))}</p>
+    <p><b>${tx("Defensa", "Defence")}:</b> ${esc(T(c.fx))}</p></section>`).join("")}</div>
+  <p class="small muted" data-sty="margin-top:14px">${tx("Recurso del curso:", "Course resource:")} <a href="${RES.pbox.u}" target="_blank" rel="noopener noreferrer">payload-box/xss-payload-list${NEWTAB()}</a> · <a href="${RES.owprev.u}" target="_blank" rel="noopener noreferrer">OWASP XSS Prevention Cheat Sheet${NEWTAB()}</a></p>`;
+}
+
+function openHelp() {
+  if (modalStack.length) return;
+  const K = isMac ? "⌘" : "Ctrl", row = (keys, t) => `<li><span class="grow">${t}</span><span>${keys.map(k => `<kbd>${k}</kbd>`).join(" ")}</span></li>`;
+  openModal(`${mhead(tx("Ayuda", "Help"), "circle-help")}
+    <h3 class="small">${tx("Cómo funciona", "How it works")}</h3>
+    <ol class="steps"><li>${tx("Elige una sesión y un reto. Lee el código vulnerable de la variante (usuario o root).", "Pick a session and a challenge. Read the vulnerable code of the variant (user or root).")}</li>
+    <li>${tx("Escribe tu entrada y pulsa Lanzar. La página simulada se carga en una caja de arena aislada y sin red.", "Type your input and press Fire. The simulated page loads in an isolated sandbox with no network.")}</li>
+    <li>${tx("Si consigues que ejecute alert(), print() o solved(), capturas la flag. En los retos de defensa ganas cuando nada se ejecuta.", "If you make it run alert(), print() or solved(), you capture the flag. In defence challenges you win when nothing runs.")}</li>
+    <li>${tx("Al resolverlo verás por qué funciona, la defensa y la prueba WSTG.", "Once solved you see why it works, the defence and the WSTG test.")}</li></ol>
+    <h3 class="small">${tx("Atajos de teclado", "Keyboard shortcuts")}</h3>
+    <ul class="keys">${row([K, "K"], tx("Buscar", "Search"))}${row([K, "Enter"], tx("Lanzar el payload", "Fire the payload"))}${row(["Shift", "T"], tx("Cambiar tema", "Toggle theme"))}${row(["?"], tx("Esta ayuda", "This help"))}${row(["Esc"], tx("Cerrar", "Close"))}</ul>
+    <h3 class="small">${tx("Privacidad", "Privacy")}</h3>
+    <p class="muted small">${tx("Sin servidor, sin analítica y sin cookies. Tu progreso vive solo en este navegador (Ajustes → exportar o importar). Los retos no simulan cookies, contraseñas ni envíos de datos.", "No server, no analytics and no cookies. Your progress lives only in this browser (Settings → export or import). Challenges do not simulate cookies, passwords or data being sent.")}</p>
+    <div class="mfoot"><a class="btn btn-ghost" href="#/acerca" data-close>${tx("Acerca de", "About")}</a><button class="btn" data-close autofocus>${tx("Entendido", "Got it")}</button></div>`, { label: tx("Ayuda", "Help") });
+}
+
+function resListHtml() {
+  const q = fold(UI.resQ), k = UI.resKind;
+  return Object.values(RES).filter(r => (k === "all" || r.k === k) && (!q || fold(T(r.t) + " " + r.s).includes(q))).map(r => resRow(r)).join("") || `<p class="muted">${tx("Sin resultados.", "No results.")}</p>`;
+}
+function viewRes() {
+  return `${head("library", tx("Referencias", "References"), tx("Recursos", "Resources"), tx("Enlaces comprobados (HTTP 200) a PortSwigger, OWASP, MDN y el recurso del curso.", "Verified links (HTTP 200) to PortSwigger, OWASP, MDN and the course resource."))}
+  ${ltabsHtml({ id: "rk", label: tx("Tipo", "Kind"), items: [["all", tx("Todos", "All")], ["course", tx("Cursos", "Courses")], ["doc", tx("Docs", "Docs")], ["tool", tx("Herramientas", "Tools")], ["lab", tx("Labs", "Labs")], ["wstg", "WSTG"], ["src", tx("Código", "Source")]], cur: UI.resKind, act: "res-kind" })}
+  <div class="card"><input class="input" id="res-q" value="${esc(UI.resQ)}" placeholder="${tx("Filtrar recursos…", "Filter resources…")}" aria-label="${tx("Filtrar", "Filter")}"><div id="res-list" data-sty="margin-top:12px">${resListHtml()}</div></div>`;
+}
+function viewWstg() {
+  const cov = wstgCov();
+  return `${head("shield-check", "WSTG", tx("Mapa WSTG", "WSTG map"), tx("Pruebas de la guía que practicas en este lab.", "Guide tests you practise in this lab."))}
+  ${cov.map(r => `<section class="card" data-sty="margin-bottom:12px"><div class="h2row"><h2>${r.c} · ${esc(T(r.name))}</h2><span class="num">${r.done.length}/${r.ids.length}</span></div>
+    <ul class="wlist">${r.ids.map(k => `<li id="w-${k}">${wstgLink(k)}<span class="muted small"> ${esc(T(WSTG_T[k].n))}</span></li>`).join("")}</ul></section>`).join("")}`;
+}
+function viewSettings() {
+  const row = (t, s, ctrl) => `<div class="set-row"><div class="grow"><b>${t}</b><p class="muted small">${s}</p></div>${ctrl}</div>`;
+  return `${head("settings", "App", tx("Ajustes", "Settings"), tx("Tema, idioma, acento y copia de seguridad. Todo se queda en este navegador.", "Theme, language, accent and backup. Everything stays in this browser."))}
+  <div class="card stack-gap">
+    ${row(tx("Tema", "Theme"), tx("Claro u oscuro. El interruptor de la barra usa gota, lluvia o fundido.", "Light or dark. The top-bar switch uses drop, rain or fade."), `<div class="seg">${[["dark", tx("Oscuro", "Dark")], ["light", tx("Claro", "Light")]].map(([v, l]) => `<button type="button" data-act="set-theme" data-set-theme="${v}" aria-pressed="${settings.theme === v}">${l}</button>`).join("")}</div>`)}
+    ${row(tx("Efecto al cambiar el tema", "Theme-change effect"), "", `<div class="seg">${[["drop", tx("Gota", "Drop")], ["rain", tx("Lluvia", "Rain")], ["fade", tx("Fundido", "Fade")]].map(([v, l]) => `<button type="button" data-act="set-fx" data-v="${v}" aria-pressed="${fxKind() === v}">${l}</button>`).join("")}</div>`)}
+    ${row(tx("Idioma", "Language"), "", `<div class="lang" role="group"><button type="button" data-act="lang" data-v="es" aria-pressed="${LANG === "es"}">ES</button><button type="button" data-act="lang" data-v="en" aria-pressed="${LANG === "en"}">EN</button></div>`)}
+    ${row(tx("Color de acento", "Accent colour"), tx("Siete acentos; azul eléctrico por defecto.", "Seven accents; electric blue by default."), `<div class="accents">${ACCENTS.map(([k, es, en]) => `<button type="button" class="swatch" data-act="accent" data-v="${k}" data-sty="--sw:var(--accent)" title="${LANG === "es" ? es : en}" aria-label="${LANG === "es" ? es : en}" aria-pressed="${settings.accent === k}"></button>`).join("")}</div>`)}
+  </div>
+  <section class="card" data-sty="margin-top:16px" aria-labelledby="h-bak"><div class="h2row">${ic("download")}<h2 id="h-bak">${tx("Copia de seguridad", "Backup")}</h2></div>
+    ${row(tx("Exportar", "Export"), tx("Descarga un JSON con flags, XP, notas y plan.", "Download a JSON with flags, XP, notes and plan."), `<button type="button" class="btn" data-act="export">${ic("download", "sm")}${tx("Exportar", "Export")}</button>`)}
+    <div class="dzwrap">${dzHtml({ title: tx("Importar progreso", "Import progress"), hint: tx("Suelta un .json de XSS Lab o elige un archivo.", "Drop an XSS Lab .json or choose a file.") })}</div>
+    ${row(tx("Borrar progreso", "Delete progress"), tx("Deja la app como nueva en este navegador.", "Resets the app in this browser."), `<button type="button" class="btn danger" data-act="reset">${ic("trash-2", "sm")}${tx("Borrar", "Delete")}</button>`)}
+  </section>
+  <section class="card set-about" data-sty="margin-top:16px"><div class="h2row">${ic("info")}<h2>${tx("Acerca de", "About")}</h2></div>
+    ${row(`XSS Lab v${esc(APP_VERSION)}`, tx("Autor, ecosistema, privacidad y licencias.", "Author, ecosystem, privacy and licences."), `<a class="btn" href="#/acerca">${ic("info", "sm")}${tx("Ver «Acerca de»", "See “About”")}</a>`)}
+  </section>`;
+}
+
+/* about.js provides viewAbout — patch XSS strings via overrides after load if needed */
+
+function navHtml() {
+  const r = route(), here = p => (r.name === p || (p === "sessions" && r.name === "session") || (p === "sessions" && r.name === "challenge" && !r.audit) || (p === "audits" && (r.name === "audit" || r.audit)) ? 'aria-current="page"' : "");
+  return `${PAGES.slice(0, 6).map(p => `<a href="${p.hash}" ${here(p.id)}>${ic(p.icon)}<span class="nl">${p.label()}</span></a>`).join("")}
+    <p class="nav-h">${tx("Sesiones", "Sessions")}</p>
+    ${SESSIONS.map(x => { const s = sStat(x); return `<a href="#/s/${x.id}" class="${s.st === "done" ? "done" : ""}" ${r.name === "session" && r.id === x.id || (r.name === "challenge" && r.sid === x.id) ? 'aria-current="page"' : ""}><span class="sn" aria-hidden="true">${s.st === "done" ? ic("check", "xs") : pad2(SESSIONS.indexOf(x) + 1)}</span><span class="nl">${esc(T(x.title))}</span><span class="cnt num ${s.st === "done" ? "full" : ""}"><span aria-hidden="true">${s.d}/${s.n}</span></span></a>`; }).join("")}
+    <p class="nav-h">${tx("Auditoría", "Audit")}</p>
+    ${AUDITS.map(x => { x._audit = true; const s = sStat(x); return `<a href="#/a/${x.id}" class="${s.st === "done" ? "done" : ""}"><span class="sn">${s.st === "done" ? ic("check", "xs") : "A"}</span><span class="nl">${esc(T(x.title))}</span><span class="cnt num">${s.d}/${s.n}</span></a>`; }).join("")}
+    <p class="nav-h">App</p><a href="#/ajustes" ${here("settings")}>${ic("settings")}<span class="nl">${tx("Ajustes", "Settings")}</span></a>
+    <a href="#/acerca" ${here("about")}>${ic("info")}<span class="nl">${tx("Acerca de", "About")}</span></a>`;
+}
+function crumbs() {
+  const r = route(), home = `<a href="#/">XSS Lab</a>`, sep = ic("chevron-right", "xs");
+  if (r.name === "home") return `<b aria-current="page">${tx("Resumen", "Overview")}</b>`;
+  if (r.name === "session") { const x = SESSIONS.find(s => s.id === r.id); return `${home}${sep}<a href="#/sesiones">${tx("Sesiones", "Sessions")}</a>${sep}<b aria-current="page">${sNum(x)} · ${esc(T(x.title))}</b>`; }
+  if (r.name === "audit") { const x = AUDITS.find(s => s.id === r.id); x._audit = true; return `${home}${sep}<a href="#/auditoria">${tx("Auditoría", "Audit")}</a>${sep}<b aria-current="page">${sNum(x)}</b>`; }
+  if (r.name === "challenge") {
+    const audit = !!r.audit || AUDITS.some(a => a.id === r.sid);
+    const x = audit ? AUDITS.find(a => a.id === r.sid) : SESSIONS.find(s => s.id === r.sid); if (audit) x._audit = true;
+    const c = chById(r.cid);
+    return `${home}${sep}<a href="${audit ? "#/auditoria" : "#/sesiones"}">${audit ? tx("Auditoría", "Audit") : tx("Sesiones", "Sessions")}</a>${sep}<a href="${audit ? "#/a/" : "#/s/"}${x.id}">${sNum(x)}</a>${sep}<b aria-current="page">${esc(T(c.t))}</b>`;
+  }
+  return `${home}${sep}<b aria-current="page">${PAGES.find(p => p.id === r.name).label()}</b>`;
+}
+const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+function shellHtml() {
+  const t = totals();
+  return `<a class="skip" href="#main" data-act="skip">${tx("Saltar al contenido", "Skip to content")}</a>
+  <div class="app">
+    <aside class="side" aria-label="${tx("Navegación", "Navigation")}"><div class="side-in">
+      <a class="brand" href="#/"><span class="logo">${ic("bug")}</span><span><b>XSS Lab</b><small>${tx("Estudio · eWPT", "Study · eWPT")}</small></span></a>
+      <nav class="nav" id="nav" aria-label="${tx("Secciones", "Sections")}"></nav>
+      <div class="side-foot">
+        <div class="xp-pill"><span class="av" aria-hidden="true">YR</span><span class="grow"><b class="num">${t.xp} XP</b><span class="faint small">${esc(T(t.lvl.name))}</span>${meter(t.lvl.pct, "XP")}</span></div>
+        <div class="me"><span class="grow">Yoandy Ramírez<br><span class="faint small">Huelva, España</span></span></div>
+      </div>
+    </div></aside>
+    <div class="col">
+      <header class="top"><div class="top-in">
+        <a class="mtop" href="#/"><span class="logo">${ic("bug", "sm")}</span>XSS Lab</a>
+        <nav class="crumbs" id="crumbs" aria-label="${tx("Ruta", "Breadcrumb")}"></nav>
+        <span class="saved" id="saved" role="status"></span>
+        <div class="tacts">
+          <button type="button" class="search-pill" data-act="search" data-search-pill aria-label="${tx("Buscar…", "Search…")} ${isMac ? "⌘" : "Ctrl"} K" aria-keyshortcuts="${isMac ? "Meta+K" : "Control+K"}">${ic("search", "sm")}<span class="t">${tx("Buscar…", "Search…")}</span><kbd>${isMac ? "⌘" : "Ctrl"} K</kbd></button>
+          <div class="lang" role="group" aria-label="${tx("Idioma", "Language")}"><button type="button" data-act="lang" data-v="es" aria-pressed="${LANG === "es"}" lang="es" aria-label="ES · Español">ES</button><button type="button" data-act="lang" data-v="en" aria-pressed="${LANG === "en"}" lang="en" aria-label="EN · English">EN</button></div>
+          ${themeBtnHtml()}
+          <button type="button" class="iconbtn" data-act="help" aria-label="${tx("Ayuda y atajos", "Help and shortcuts")}" title="${tx("Ayuda y atajos (?)", "Help and shortcuts (?)")}" aria-keyshortcuts="Shift+Slash">${ic("circle-help")}</button>
+          <a class="iconbtn opt" href="#/ajustes" aria-label="${tx("Ajustes", "Settings")}" title="${tx("Ajustes", "Settings")}">${ic("settings")}</a>
+          <a class="iconbtn" href="#/acerca" data-about-btn aria-label="${tx("Acerca de", "About")}" title="${tx("Acerca de", "About")}">${ic("info")}</a>
+        </div></div></header>
+      <main id="main" tabindex="-1"></main>
+    </div>
+  </div>
+  <nav class="tabbar" id="tabbar" aria-label="${tx("Secciones", "Sections")}"></nav>
+  <div id="toasts"></div>`;
+}
+function refreshShell() {
+  const r = route();
+  $("#nav").innerHTML = navHtml(); $("#crumbs").innerHTML = crumbs();
+  const ab = $("[data-about-btn]"); if (r.name === "about") ab.setAttribute("aria-current", "page"); else ab.removeAttribute("aria-current");
+  $("#tabbar").innerHTML = PAGES.filter(p => p.tab !== false).slice(0, 5).map(p => `<a href="${p.hash}" ${r.name === p.id || (p.id === "sessions" && (r.name === "session" || (r.name === "challenge" && !r.audit))) || (p.id === "audits" && (r.name === "audit" || r.audit)) ? 'aria-current="page"' : ""}>${ic(p.icon)}<span>${p.label()}</span></a>`).join("");
+  const t = totals(), xp = $(".xp-pill"); if (xp) { xp.querySelector("b.num").textContent = `${t.xp} XP`; xp.querySelector(".faint").textContent = T(t.lvl.name); const m = xp.querySelector(".meter"); if (m) { m.setAttribute("aria-valuenow", String(Math.round(t.lvl.pct * 100))); m.querySelector("i").style.setProperty("--p", t.lvl.pct.toFixed(3)); } }
+  setSave();
+}
+function render({ keepScroll = false } = {}) {
+  const r = route(), main = $("#main"), opts = NAV_OPTS, y = scrollY;
+  let html;
+  if (r.name === "challenge") html = viewChallenge(r.sid, r.cid);
+  else if (r.name === "session") html = viewSession(r.id);
+  else if (r.name === "audit") html = viewAudit(r.id);
+  else if (r.name === "sessions") html = viewSessions();
+  else if (r.name === "audits") html = viewAudits();
+  else if (r.name === "contexts") html = viewContexts();
+  else if (r.name === "res") html = viewRes();
+  else if (r.name === "wstg") html = viewWstg();
+  else if (r.name === "settings") html = viewSettings();
+  else if (r.name === "about") html = viewAbout();
+  else html = viewHome();
+  main.innerHTML = html;
+  applySty(main);
+  document.title = (r.name === "home" ? "" : ($("h1", main)?.textContent || "") + " · ") + "XSS Lab";
+  refreshShell(); ltMount(main); calMount(main);
+  if (!REDUCED.matches && !keepScroll) { main.classList.remove("enter"); void main.offsetWidth; main.classList.add("enter"); }
+  if (keepScroll) scrollTo(0, y);
+  else if (!firstRender) { scrollTo(0, 0); main.focus({ preventScroll: true }); }
+  if (opts.focusDz) { const z = $(".dz", main); if (z) { z.scrollIntoView({ block: "center" }); z.focus({ preventScroll: true }); } }
+  if (opts.hl && r.name === "wstg") { const row = document.getElementById("w-" + opts.hl); if (row) { row.scrollIntoView({ block: "center" }); } }
+  if (opts.hl && r.name === "contexts") { const row = document.getElementById("cx-" + opts.hl); if (row) row.scrollIntoView({ block: "center" }); }
+  NAV_OPTS = {}; firstRender = false;
+  const cur = $("#nav [aria-current='page']"); cur && cur.scrollIntoView({ block: "nearest" });
+}
+function setLang(l) {
+  if (l === LANG) return; LANG = settings.lang = l; saveSettings(); document.documentElement.lang = l;
+  const app = $("#app"); app.innerHTML = shellHtml(); applySty(app); render({ keepScroll: true });
+  toast(tx("Idioma: español", "Language: English"), "languages");
+}
+function setAccent(k) {
+  settings.accent = k; saveSettings(); document.documentElement.dataset.accent = k;
+  if (route().name === "settings") render({ keepScroll: true });
+}
+
+document.addEventListener("click", e => {
+  const b = e.target.closest?.("[data-act]"); if (!b) return;
+  const a = b.dataset.act;
+  if (a === "skip") { e.preventDefault(); $("#main").focus(); }
+  else if (a === "theme") toggleTheme();
+  else if (a === "set-theme") { if (settings.theme !== b.dataset.setTheme) switchTheme(b.dataset.setTheme); }
+  else if (a === "set-fx") { settings.themeFx = b.dataset.v; saveSettings(); $$('[data-act="set-fx"]').forEach(x => x.setAttribute("aria-pressed", String(x === b))); }
+  else if (a === "accent") setAccent(b.dataset.v);
+  else if (a === "lang") setLang(b.dataset.v);
+  else if (a === "search") openPalette(e);
+  else if (a === "export") exportJson();
+  else if (a === "reset") resetAll();
+  else if (a === "pick-data") pickData(b);
+  else if (a === "sess-filter") { UI.sessFilter = b.dataset.v; render({ keepScroll: true }); }
+  else if (a === "res-kind") { UI.resKind = b.dataset.v; render({ keepScroll: true }); }
+  else if (a === "variant") { const ta = $("#payload"); if (ta) UI.drafts[b.dataset.cid + ":" + variantOf(b.dataset.cid)] = ta.value; UI.variant[b.dataset.cid] = b.dataset.v; render({ keepScroll: true }); }
+  else if (a === "help") openHelp();
+  else if (a === "run-ch") runChallenge(b.dataset.cid);
+  else if (a === "hint") {
+    const n = revealHint(b.dataset.cid); toast(tx(`Pista ${n}`, `Hint ${n}`), "lightbulb"); render({ keepScroll: true });
+  }
+  else if (a === "show-ref") {
+    const box = $("#why-box"), rb = $("#ref-box"); if (!box) return;
+    box.hidden = false; rb.hidden = false; box.scrollIntoView({ block: "nearest", behavior: REDUCED.matches ? "auto" : "smooth" });
+  }
+  else if (a === "cal-day") calSelect(b.dataset.d);
+  else if (a === "cal-nav") { const d = +b.dataset.dir; cal.m += d; if (cal.m < 0) { cal.m = 11; cal.y--; } if (cal.m > 11) { cal.m = 0; cal.y++; } calRefresh({ dir: d }); }
+  else if (a === "cal-today") calSelect(ymd(new Date()));
+  else if (a === "plan-del") { const l = (S.plan[cal.sel] || []).filter(i => i !== b.dataset.id); if (l.length) S.plan[cal.sel] = l; else delete S.plan[cal.sel]; save(); calRefresh(); toast(tx("Quitada del plan", "Removed from plan"), "x"); }
+});
+document.addEventListener("input", e => {
+  const t = e.target;
+  if (t.matches?.("[data-note]")) {
+    const id = t.dataset.note, st = $("[data-note-st]"); if (st) st.textContent = tx("Escribiendo…", "Typing…");
+    clearTimeout(noteTimer);
+    noteTimer = setTimeout(() => { if (t.value.trim()) S.notes[id] = t.value; else delete S.notes[id]; save(); if (st) st.textContent = saveOk ? tx("Nota guardada", "Note saved") : tx("No se pudo guardar", "Could not save"); }, 400);
+  }
+  if (t.id === "res-q") { UI.resQ = t.value; const box = $("#res-list"); if (box) box.innerHTML = resListHtml(); }
+  if (t.id === "payload") UI.drafts[t.dataset.cid + ":" + variantOf(t.dataset.cid)] = t.value;
+});
+let noteTimer;
+document.addEventListener("keydown", e => {
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "k") { e.preventDefault(); if ($(".scard")) modalStack.at(-1)?.close(); else openPalette(); return; }
+  if (e.key === "Escape" && modalStack.length) { e.preventDefault(); modalStack.at(-1).close(); return; }
+  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable;
+  if (!typing && !modalStack.length && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === "t") { e.preventDefault(); toggleTheme(); }
+  if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && e.target.id === "payload") { e.preventDefault(); runChallenge(e.target.dataset.cid); }
+  if (!typing && !modalStack.length && e.key === "?") { e.preventDefault(); openHelp(); }
+});
+addEventListener("storage", e => { if (e.key === DKEY) { S = cleanState(store.get(DKEY)); render({ keepScroll: true }); } });
+
+(function boot() {
+  AUDITS.forEach(x => { x._audit = true; });
+  const root = document.documentElement;
+  root.lang = LANG; root.dataset.accent = settings.accent; applyTheme(settings.theme);
+  const app = $("#app"); app.innerHTML = shellHtml(); applySty(app);
+  render();
+})();
