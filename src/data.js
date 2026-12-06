@@ -2,8 +2,9 @@
    de usuario y de root), pistas por niveles, solución de referencia mínima, explicación, arreglo y prueba WSTG.
    Prueba de éxito: SOLO un marcador inofensivo (alert, print, confirm, prompt o solved()). Ningún reto lee, guarda
    ni envía cookies, credenciales, pulsaciones ni datos de sesión: el impacto se explica en prosa.
-   Recurso del curso: payload-box/xss-payload-list. No se copia su lista; se enlaza en «Recursos». Las soluciones de
-   referencia están escritas para este laboratorio. scripts/links.mjs comprueba que cada enlace responde. */
+   Recurso del curso: payload-box/xss-payload-list. No se copia su lista (su repositorio no trae licencia); se enlaza en
+   «Recursos» y la chuleta de payloads (cheat.js + cheat.txt) es de redacción propia. Las soluciones de referencia están
+   escritas para este laboratorio. scripts/links.mjs comprueba que cada enlace responde. */
 const L = (es, en) => ({ es, en });
 const V = { none: {}, hover: { hover: 1 }, focus: { focus: 1, hover: 1 }, click: { click: 1, hover: 1 }, all: { hover: 1, focus: 1, click: 1 } };
 const enc = s => encodeURIComponent(s);
@@ -129,9 +130,9 @@ const SESSIONS = [
     ]},
 
   /* ---------------- S02 ---------------- */
-  { id: "s02", icon: "sliders-horizontal", mins: 45, wstg: ["INPV-01", "CLNT-03"],
+  { id: "s02", icon: "sliders-horizontal", mins: 55, wstg: ["INPV-01", "CLNT-03"],
     title: L("Contextos: atributos y URL", "Contexts: attributes and URLs"),
-    goal: L("Romper un atributo con comillas dobles, con comillas simples y un href.", "Break a double-quoted attribute, a single-quoted one and an href."),
+    goal: L("Romper un atributo con comillas dobles, con comillas simples, sin comillas y un href con entidades.", "Break a double-quoted attribute, a single-quoted one, an unquoted one and an href with entities."),
     theory: [
       L("El contexto decide el payload. Antes de probar nada, mira en el código fuente dónde cae tu entrada: entre etiquetas, dentro de un atributo, en una URL o dentro de un script.", "Context decides the payload. Before testing anything, look in the page source for where your input lands: between tags, inside an attribute, in a URL or inside a script."),
       L("Dentro de un atributo no necesitas < ni >: te basta con la comilla que lo delimita y un manejador de evento (onfocus, onmouseover…). Por eso codificar solo < y > no protege atributos.", "Inside an attribute you need neither < nor >: the delimiting quote plus an event handler (onfocus, onmouseover…) is enough. That is why encoding only < and > does not protect attributes."),
@@ -194,10 +195,46 @@ const SESSIONS = [
         why: L("La codificación HTML no cambia el esquema. Y un filtro de una sola pasada se rearma: al borrar la palabra del medio, las mitades se juntan.", "HTML encoding does not change the scheme. And a single-pass filter re-arms itself: removing the middle word joins the halves."),
         fix: L("Valida con una lista blanca de esquemas tras parsear la URL (new URL(web).protocol en https:, http:, mailto:) y después codifica. Nunca limpies cadenas para «arreglarlas».", "Validate with a scheme allowlist after parsing the URL (new URL(web).protocol in https:, http:, mailto:), then encode. Never clean strings to «repair» them."),
       },
+      { id: "s02-sincomillas", kind: "reflected", ctx: "attr", lvl: 2, wstg: "INPV-01",
+        t: L("El atributo sin comillas", "The unquoted attribute"),
+        brief: L("El catálogo guarda tu búsqueda en un campo con value=… y sin comillas.", "The catalogue keeps your search in a field with value=… and no quotes."),
+        field: { label: L("Parámetro q de /catalogo", "q parameter of /catalog"), ph: "mochila", where: "param", name: "q" },
+        code: {
+          u: "<input name=\"q\" value=<?= htmlspecialchars($_GET['q']) ?>>",
+          r: "$q = preg_replace('/\\s+/', '', $_GET['q']);   // fuera los espacios, nada más\n?><input name=\"q\" value=<?= $q ?>>",
+        },
+        build: (P, k) => page({ path: "/catalogo?q=" + enc(P), body: `<h1>Catálogo</h1><div class="box"><label>Buscar <input name="q" value=${k === "r" ? F.noSpaces(P) : F.html(P)}></label></div>` }),
+        hints: [
+          L("Mira el código: value= no lleva comillas. ¿Qué termina un valor sin comillas?", "Look at the code: value= has no quotes. What ends an unquoted value?"),
+          L("Usuario: un espacio. Desde ahí escribes atributos nuevos: onfocus junto con autofocus, o un evento de ratón.", "User: a space. From there you write new attributes: onfocus together with autofocus, or a mouse event."),
+          L("Root: sin espacios, pero > sigue pasando. Cierra la etiqueta y abre otra que no necesite espacio: <svg/onload=…>.", "Root: no spaces, but > still gets through. Close the tag and open another that needs no space: <svg/onload=…>."),
+        ],
+        ref: { u: "x onfocus=alert(1) autofocus", r: "x><svg/onload=alert(1)>" },
+        why: L("Sin comillas, el valor acaba en cualquier espacio o en >. Codificar las comillas no sirve de nada si no hay comillas, y borrar los espacios no impide cerrar la etiqueta con >.", "Without quotes, the value ends at any space or at >. Encoding quotes is pointless when there are none, and stripping spaces does not stop you closing the tag with >."),
+        fix: L("Pon siempre comillas en los atributos y codifica con htmlspecialchars(ENT_QUOTES). Con las comillas puestas, la única forma de salir del valor es la propia comilla, que ya está codificada.", "Always quote attributes and encode with htmlspecialchars(ENT_QUOTES). With quotes in place, the only way out of the value is the quote itself, which is already encoded."),
+      },
+      { id: "s02-entidades", kind: "reflected", ctx: "url", lvl: 2, wstg: "INPV-01",
+        t: L("El filtro de javascript: que no decodifica", "The javascript: filter that does not decode"),
+        brief: L("La web del autor rechaza «javascript:»… mirando el texto tal como llega.", "The author's site rejects «javascript:»… looking at the text as it arrives."),
+        field: { label: L("Parámetro web de /colaborador", "web parameter of /contributor"), ph: "https://ana.dev", where: "param", name: "web" },
+        code: {
+          u: "$w = preg_replace('/javascript:/i', '#', $_GET['web']);\n?><a href=\"<?= str_replace('\"', '&quot;', $w) ?>\">Web</a>",
+          r: "$w = preg_replace('/javascript:|&#/i', '#', $_GET['web']);   // y las entidades numéricas\n?><a href=\"<?= str_replace('\"', '&quot;', $w) ?>\">Web</a>",
+        },
+        build: (P, k) => page({ path: "/colaborador?web=" + enc(P), body: `<h1>Colaborador</h1><div class="box"><p>Ana escribe sobre seguridad web.</p><p><a href="${(k === "r" ? P.replace(/javascript:|&#/gi, "#") : P.replace(/javascript:/gi, "#")).replace(/"/g, "&quot;")}">Su web</a></p></div>` }),
+        hints: [
+          L("El filtro compara el texto sin decodificar. El navegador, en cambio, decodifica las entidades del atributo antes de mirar el esquema.", "The filter compares the raw text. The browser, however, decodes the attribute's entities before looking at the scheme."),
+          L("Usuario: el navegador ignora tabuladores y saltos de línea dentro de un esquema. Escribe un tabulador como entidad en medio de «javascript».", "User: the browser ignores tabs and newlines inside a scheme. Write a tab as an entity in the middle of «javascript»."),
+          L("Root: ahora &# está vetado. Las entidades con nombre existen: &Tab; es un tabulador y &NewLine; un salto de línea.", "Root: &# is now banned. Named entities exist: &Tab; is a tab and &NewLine; a line break."),
+        ],
+        ref: { u: "java&#9;script:alert(1)", r: "java&Tab;script:alert(1)" },
+        why: L("El filtro y el navegador no ven lo mismo: uno mira texto y el otro decodifica entidades y quita tabuladores. Cada vez que un filtro valida una forma y el navegador usa otra, hay un hueco.", "The filter and the browser do not see the same thing: one looks at text, the other decodes entities and strips tabs. Whenever a filter validates one form and the browser uses another, there is a gap."),
+        fix: L("Valida con un analizador de URL real (new URL) y una lista blanca de esquemas (https:, http:, mailto:) sobre el valor ya decodificado, y codifica después con htmlspecialchars.", "Validate with a real URL parser (new URL) and an allowlist of schemes (https:, http:, mailto:) on the decoded value, then encode with htmlspecialchars."),
+      },
     ]},
 
   /* ---------------- S03 ---------------- */
-  { id: "s03", icon: "braces", mins: 40, wstg: ["INPV-01", "CLNT-02"],
+  { id: "s03", icon: "braces", mins: 45, wstg: ["INPV-01", "CLNT-02"],
     title: L("Contexto JavaScript", "JavaScript context"),
     goal: L("Salir de una cadena JS y de una plantilla con backticks.", "Escape a JS string and a backtick template."),
     theory: [
@@ -247,10 +284,28 @@ const SESSIONS = [
         why: L("Una plantilla con backticks es código: la interpolación se evalúa sin necesidad de romper la cadena. Bloquear nombres de funciones es una lista negra más.", "A backtick template is code: interpolation is evaluated without breaking the string. Blocking function names is just another blocklist."),
         fix: L("No generes JavaScript con datos del usuario. Pasa el dato como valor (atributo data- o JSON) y construye el texto en el cliente con textContent.", "Do not generate JavaScript from user data. Pass the data as a value (data- attribute or JSON) and build the text on the client with textContent."),
       },
+      { id: "s03-onclick", kind: "reflected", ctx: "js", lvl: 3, wstg: "INPV-01",
+        t: L("El onclick con la cadena codificada", "The onclick with the encoded string"),
+        brief: L("El botón «Ver detalle» llama a abrir('nombre') y el servidor codifica el nombre con htmlspecialchars.", "The «Ver detalle» button calls abrir('name') and the server encodes the name with htmlspecialchars."),
+        field: { label: L("Parámetro p de /ficha", "p parameter of /product"), ph: "Mochila Nimbo", where: "param", name: "p" },
+        code: {
+          u: "<button onclick=\"abrir('<?= htmlspecialchars($_GET['p'], ENT_QUOTES) ?>')\">Ver detalle</button>",
+          r: "$p = preg_replace('/alert|prompt|confirm/i', '[bloqueado]', $_GET['p']);\n?><button onclick=\"abrir('<?= htmlspecialchars($p, ENT_QUOTES) ?>')\">Ver detalle</button>",
+        },
+        build: (P, k) => page({ path: "/ficha?p=" + enc(P), body: `<h1>Ficha</h1><div class="box"><p>Zapatilla Nimbo</p><button onclick="abrir('${F.html(k === "r" ? F.noAlertWord(P) : P)}')">Ver detalle</button></div><script>function abrir(n){document.title=n}<\/script>` }),
+        hints: [
+          L("El dato ya está codificado, pero va dentro de un atributo HTML y, después, dentro de JavaScript. ¿En qué orden las interpreta el navegador?", "The data is already encoded, but it sits inside an HTML attribute and then inside JavaScript. In what order does the browser read them?"),
+          L("Usuario: el navegador decodifica las entidades del atributo ANTES de ejecutar el JavaScript, así que &#39; vuelve a ser una comilla simple.", "User: the browser decodes the attribute's entities BEFORE running the JavaScript, so &#39; becomes a single quote again."),
+          L("Root: alert, prompt y confirm están vetados. ¿Qué otra función de prueba acepta el laboratorio?", "Root: alert, prompt and confirm are banned. What other proof function does the lab accept?"),
+        ],
+        ref: { u: "');alert(1)//", r: "');print()//" },
+        why: L("Dentro de un manejador onclick, la codificación HTML no protege la cadena JavaScript: las entidades se deshacen al leer el atributo y la comilla vuelve a cerrar la cadena. Hacen falta dos codificaciones, una por contexto.", "Inside an onclick handler, HTML encoding does not protect the JavaScript string: entities are undone when the attribute is read and the quote closes the string again. Two encodings are needed, one per context."),
+        fix: L("No pongas datos en manejadores en línea. Guarda el valor en un atributo data-nombre (codificado para HTML) y engancha el evento con addEventListener, leyendo this.dataset.nombre.", "Do not put data in inline handlers. Store the value in a data-name attribute (HTML-encoded) and attach the event with addEventListener, reading this.dataset.name."),
+      },
     ]},
 
   /* ---------------- S04 ---------------- */
-  { id: "s04", icon: "database", mins: 40, wstg: ["INPV-01", "INPV-02"],
+  { id: "s04", icon: "database", mins: 45, wstg: ["INPV-01", "INPV-02"],
     title: L("Reflejado y almacenado", "Reflected and stored"),
     goal: L("Distinguir dónde vive el payload y saltar filtros de espacios y de eventos.", "Tell where the payload lives and bypass space and event filters."),
     theory: [
@@ -300,10 +355,28 @@ const SESSIONS = [
         why: L("El filtro asume que los atributos van separados por espacios. El analizador HTML acepta otras separaciones, así que la expresión regular no ve el evento.", "The filter assumes attributes are separated by spaces. The HTML parser accepts other separators, so the regex misses the event."),
         fix: L("Guarda el dato tal cual y codifícalo al mostrarlo. Si necesitas HTML enriquecido, pásalo por un saneador probado como DOMPurify (o HTML Purifier en PHP). Añade una CSP como segunda capa.", "Store data as is and encode it on output. If you need rich HTML, run it through a proven sanitiser like DOMPurify (or HTML Purifier in PHP). Add a CSP as a second layer."),
       },
+      { id: "s04-comentario", kind: "reflected", ctx: "html", lvl: 2, wstg: "INPV-01",
+        t: L("El comentario HTML que delata", "The telltale HTML comment"),
+        brief: L("La página de gracias deja un comentario con el origen de la visita para analítica.", "The thank-you page leaves a comment with the visit's origin for analytics."),
+        field: { label: L("Parámetro ref de /gracias", "ref parameter of /thanks"), ph: "newsletter", where: "param", name: "ref" },
+        code: {
+          u: "<!-- visita desde: <?= $_GET['ref'] ?> -->",
+          r: "$r = str_replace('-->', '', $_GET['ref']);   // una pasada\n?><!-- visita desde: <?= $r ?> -->",
+        },
+        build: (P, k) => page({ path: "/gracias?ref=" + enc(P), body: `<h1>Gracias</h1><div class="box"><p>Pedido enviado.</p></div><!-- visita desde: ${k === "r" ? P.replace(/-->/g, "") : P} -->` }),
+        hints: [
+          L("No se ve en la página, pero está en el código fuente: mira la pestaña «Respuesta HTML». Estás dentro de un comentario.", "You cannot see it on the page, but it is in the source: check the «HTML response» tab. You are inside a comment."),
+          L("Usuario: cierra el comentario con --> y escribe HTML normal a continuación.", "User: close the comment with --> and write normal HTML after it."),
+          L("Root: --> está vetado. El analizador HTML también cierra un comentario con --!>.", "Root: --> is banned. The HTML parser also closes a comment with --!>."),
+        ],
+        ref: { u: "--><img src=x onerror=alert(1)>", r: "--!><img src=x onerror=alert(1)>" },
+        why: L("Un comentario no es un lugar seguro: el analizador HTML lo cierra con --> y, por tolerancia con el HTML antiguo, también con --!>. Lo que no se ve en pantalla se puede explotar igual.", "A comment is not a safe place: the HTML parser closes it with --> and, out of tolerance for old HTML, also with --!>. What is not visible on screen can be exploited just the same."),
+        fix: L("No pintes datos del usuario en comentarios. Si los necesitas para depurar, regístralos en el servidor y codifica con htmlspecialchars: < y > ya no cierran nada.", "Do not print user data in comments. If you need them for debugging, log them on the server and encode with htmlspecialchars: < and > no longer close anything."),
+      },
     ]},
 
   /* ---------------- S05 ---------------- */
-  { id: "s05", icon: "waypoints", mins: 65, wstg: ["CLNT-01", "CLNT-02", "CLNT-11"],
+  { id: "s05", icon: "waypoints", mins: 75, wstg: ["CLNT-01", "CLNT-02", "CLNT-11"],
     title: L("DOM XSS: fuentes y sumideros", "DOM XSS: sources and sinks"),
     goal: L("Seguir el dato desde la fuente (hash, query) hasta el sumidero (innerHTML, document.write, eval, href).", "Follow the data from the source (hash, query) to the sink (innerHTML, document.write, eval, href)."),
     theory: [
@@ -410,16 +483,52 @@ const SESSIONS = [
         why: L("Un receptor de postMessage es una entrada más, y sin comprobar e.origin la controla cualquier web. En root, el analizador de URLs (WHATWG) elimina tabuladores y saltos de línea en cualquier posición: java⇥script: vuelve a ser javascript: después de que el filtro lo haya dado por bueno.", "A postMessage receiver is just another input, and without checking e.origin any site controls it. At root, the (WHATWG) URL parser strips tabs and newlines anywhere: java⇥script: becomes javascript: again after the filter has approved it."),
         fix: L("Comprueba e.origin contra una lista exacta (e.origin === 'https://promo.aurora.example', nunca indexOf ni expresiones abiertas), valida la forma del mensaje y no lleves sus datos a sumideros: textContent para texto y, para URLs, new URL(m.url, location.origin) con protocolo https: y el mismo origen.", "Check e.origin against an exact list (e.origin === 'https://promo.aurora.example', never indexOf or open regexes), validate the message shape and keep its data out of sinks: textContent for text and, for URLs, new URL(m.url, location.origin) with https: and the same origin."),
       },
+      { id: "s05-outer", kind: "dom", ctx: "dom", lvl: 3, wstg: "CLNT-01",
+        t: L("outerHTML y el atributo class", "outerHTML and the class attribute"),
+        brief: L("La etiqueta de color sustituye su propio elemento con outerHTML y toma la clase del fragmento #…", "The colour tag replaces its own element with outerHTML and takes its class from the #… fragment."),
+        field: { label: L("Fragmento (lo que va tras #)", "Fragment (after #)"), ph: "azul", where: "hash", name: "hash" },
+        code: {
+          u: "var c = decodeURIComponent(location.hash.slice(1));\netq.outerHTML = '<span class=\"tag ' + c + '\">Etiqueta</span>';",
+          r: "var c = decodeURIComponent(location.hash.slice(1)).replace(/[<>\"]/g, '');\netq.outerHTML = \"<span class='tag \" + c + \"'>Etiqueta</span>\";",
+        },
+        build: (P, k) => page({ path: "/etiquetas", hash: P, body: `<h1>Etiquetas</h1><div class="box"><p id="etq">Etiqueta</p></div><script>var c=''; try { c = decodeURIComponent(location.hash.slice(1)); } catch (e) { c = location.hash.slice(1); } ${k === "r" ? "c = c.replace(/[<>\\\"]/g, ''); document.getElementById('etq').outerHTML = \"<span class='tag \" + c + \"'>Etiqueta</span>\";" : "document.getElementById('etq').outerHTML = '<span class=\"tag ' + c + '\">Etiqueta</span>';"}<\/script>` }),
+        hints: [
+          L("outerHTML sustituye el elemento entero y analiza el HTML nuevo igual que innerHTML. Tu dato cae dentro de un atributo class.", "outerHTML replaces the whole element and parses the new HTML just like innerHTML. Your data lands inside a class attribute."),
+          L("Usuario: cierra las comillas dobles y añade un evento (la víctima pasa el ratón) o cierra la etiqueta y abre otra.", "User: close the double quotes and add an event (the victim hovers) or close the tag and open another."),
+          L("Root: ya no pasan <, > ni \". Pero el atributo se escribe con comillas simples.", "Root: <, > and \" no longer get through. But the attribute is written with single quotes."),
+        ],
+        ref: { u: "x\" onmouseover=\"alert(1)", r: "x' onmouseover='alert(1)" },
+        why: L("Es el mismo error que en el servidor, pero en el cliente: se arma HTML con texto y el navegador lo analiza. Quitar solo un tipo de comilla deja abierto el otro.", "It is the same mistake as on the server, but on the client: HTML is built from text and the browser parses it. Stripping only one kind of quote leaves the other open."),
+        fix: L("No construyas HTML con cadenas. Crea el elemento con document.createElement y asigna la clase con classList.add (tras validarla contra una lista de nombres permitidos).", "Do not build HTML from strings. Create the element with document.createElement and assign the class with classList.add (after validating it against a list of allowed names)."),
+      },
+      { id: "s05-write", kind: "dom", ctx: "dom", lvl: 2, wstg: "CLNT-01",
+        t: L("document.write con el fragmento", "document.write with the fragment"),
+        brief: L("La página de resultados escribe «Resultados para: …» con document.write usando el fragmento #…", "The results page writes «Resultados para: …» with document.write using the #… fragment."),
+        field: { label: L("Fragmento (lo que va tras #)", "Fragment (after #)"), ph: "zapatillas", where: "hash", name: "hash" },
+        code: {
+          u: "var q = decodeURIComponent(location.hash.slice(1));\ndocument.write('<p>Resultados para: ' + q + '</p>');",
+          r: "var q = decodeURIComponent(location.hash.slice(1)).replace(/<script/gi, '');\ndocument.write('<p>Resultados para: ' + q + '</p>');",
+        },
+        build: (P, k) => page({ path: "/resultados", hash: P, body: `<h1>Resultados</h1><div class="box"><script>var q=''; try { q = decodeURIComponent(location.hash.slice(1)); } catch (e) { q = location.hash.slice(1); } ${k === "r" ? "q = q.replace(/<script/gi, '');" : ""} document.write('<p>Resultados para: ' + q + '</p>');<\/script></div>` }),
+        hints: [
+          L("Fuente: location.hash. Sumidero: document.write. A diferencia de innerHTML, este sí ejecuta los scripts que escribe.", "Source: location.hash. Sink: document.write. Unlike innerHTML, this one does run the scripts it writes."),
+          L("Usuario: un <script> normal funciona.", "User: a plain <script> works."),
+          L("Root: <script se elimina. Cualquier otra etiqueta con un evento sirve.", "Root: <script is removed. Any other tag with an event will do."),
+        ],
+        ref: { u: "<script>alert(1)</script>", r: "<img src=x onerror=alert(1)>" },
+        why: L("document.write interpreta su argumento como HTML completo, scripts incluidos. Es un sumidero más peligroso que innerHTML y además bloquea el análisis de la página.", "document.write parses its argument as full HTML, scripts included. It is a more dangerous sink than innerHTML and it also blocks page parsing."),
+        fix: L("Evita document.write. Para texto, textContent sobre un elemento ya existente; para HTML, DOMPurify con Trusted Types activado.", "Avoid document.write. For text, textContent on an existing element; for HTML, DOMPurify with Trusted Types enabled."),
+      },
     ]},
 
   /* ---------------- S06 ---------------- */
-  { id: "s06", icon: "shuffle", mins: 50, wstg: ["INPV-01"],
+  { id: "s06", icon: "shuffle", mins: 65, wstg: ["INPV-01"],
     title: L("Saltarse filtros débiles", "Bypassing weak filters"),
     goal: L("Romper filtros de mayúsculas, de etiquetas, de eventos y de paréntesis.", "Break case, tag, event and parenthesis filters."),
     theory: [
       L("Un filtro de lista negra intenta adivinar todo lo peligroso. Basta con encontrar una cosa que olvidó: otra forma de escribir la etiqueta, otra etiqueta, otro evento u otra forma de llamar a la función.", "A blocklist filter tries to guess everything dangerous. Finding one thing it forgot is enough: another spelling of the tag, another tag, another event or another way to call the function."),
       L("Técnicas típicas: mayúsculas mezcladas (<ScRiPt>), anidar la palabra borrada (<scr<script>ipt>), etiquetas menos conocidas (<details>, <svg>), eventos raros (ontoggle, onfocusin) y llamadas sin paréntesis (alert`1`, throw con onerror).", "Typical techniques: mixed case (<ScRiPt>), nesting the removed word (<scr<script>ipt>), lesser-known tags (<details>, <svg>), rare events (ontoggle, onfocusin) and calls without parentheses (alert`1`, throw with onerror)."),
-      L("La lista del curso (payload-box) clasifica estos trucos por familias. Úsala como inspiración, pero escribe tu propio payload mínimo a partir del contexto.", "The course list (payload-box) groups these tricks by family. Use it for inspiration, but write your own minimal payload from the context."),
+      L("La lista del curso (payload-box) clasifica estos trucos por familias, y la chuleta del laboratorio los agrupa por contexto con búsqueda. Úsalas como inspiración, pero escribe tu propio payload mínimo a partir del contexto.", "The course list (payload-box) groups these tricks by family, and the lab's cheat sheet groups them by context with search. Use them for inspiration, but write your own minimal payload from the context."),
     ],
     res: ["pbox", "owprev", "psctx"],
     ch: [
@@ -479,6 +588,42 @@ const SESSIONS = [
         ref: { u: "<img src=x onerror=alert`1`>", r: "<img src=x onerror=\"window.onerror=alert;throw 1\">" },
         why: L("JavaScript tiene varias formas de invocar funciones: plantillas etiquetadas, manejadores de error, getters, constructores… Quitar caracteres no elimina la ejecución.", "JavaScript has several ways to invoke functions: tagged templates, error handlers, getters, constructors… Removing characters does not remove execution."),
         fix: L("Codifica la salida. Con HTML codificado no hay etiqueta ni atributo donde escribir el JavaScript, tenga o no paréntesis.", "Encode the output. With encoded HTML there is no tag or attribute to write JavaScript in, with or without parentheses."),
+      },
+      { id: "s06-espacios", kind: "reflected", ctx: "html", lvl: 3, wstg: "INPV-01",
+        t: L("Sin espacios", "No spaces"),
+        brief: L("El campo de valoración borra todos los espacios. En root, además, quita «/on…=».", "The rating field deletes every space. At root it also removes «/on…=»."),
+        field: { label: L("Parámetro comentario de /valoracion", "comentario parameter of /rating"), ph: "Muy buenas", where: "param", name: "comentario" },
+        code: {
+          u: "$c = preg_replace('/\\s+/', '', $_GET['comentario']);\n?><p>Tu valoración: <?= $c ?></p>",
+          r: "$c = preg_replace('/\\s+/', '', $_GET['comentario']);\n$c = preg_replace('#[\\s/]on\\w+\\s*=#i', 'x=', $c);\n?><p>Tu valoración: <?= $c ?></p>",
+        },
+        build: (P, k) => { let c = F.noSpaces(P); if (k === "r") c = c.replace(/[\s/]on\w+\s*=/gi, "x="); return page({ path: "/valoracion?comentario=" + enc(P), body: `<h1>Valoración</h1><div class="box"><p>Tu valoración: ${c}</p></div>` }); },
+        hints: [
+          L("Sin espacios no puedes separar atributos con un espacio… pero HTML tiene más separadores.", "Without spaces you cannot separate attributes with a space… but HTML has more separators."),
+          L("Usuario: una barra / separa el nombre de la etiqueta del primer atributo.", "User: a slash / separates the tag name from the first attribute."),
+          L("Root: «/on…=» también desaparece. Tras un valor entre comillas no hace falta ningún separador.", "Root: «/on…=» disappears too. After a quoted value no separator is needed at all."),
+        ],
+        ref: { u: "<svg/onload=alert(1)>", r: "<svg/id=\"a\"onload=alert(1)>" },
+        why: L("El filtro asume que un atributo necesita un espacio delante. La gramática de HTML admite barras y, tras unas comillas, nada en absoluto.", "The filter assumes an attribute needs a space before it. HTML grammar accepts slashes and, after a quote, nothing at all."),
+        fix: L("Codifica la salida en lugar de borrar caracteres: con < y > convertidos en entidades no hay etiqueta, tenga o no espacios.", "Encode the output instead of deleting characters: with < and > turned into entities there is no tag, with or without spaces."),
+      },
+      { id: "s06-svg", kind: "reflected", ctx: "html", lvl: 3, wstg: "INPV-01",
+        t: L("La lista negra que olvidó SVG", "The blocklist that forgot SVG"),
+        brief: L("El perfil de equipo bloquea quince etiquetas «peligrosas». En root, además, los eventos más conocidos.", "The team profile blocks fifteen «dangerous» tags. At root it also blocks the best-known events."),
+        field: { label: L("Parámetro descripcion de /equipo", "descripcion parameter of /team"), ph: "Soporte técnico", where: "param", name: "descripcion" },
+        code: {
+          u: "$d = preg_replace('#</?(script|img|iframe|body|details|input|video|audio|object|style|link|a|button|select|textarea|marquee)\\b[^>]*>#i', '', $_GET['descripcion']);",
+          r: "// además:\n$d = preg_replace('/on(load|error|focus|toggle|mouseover|click|pointerover|mouseenter|focusin|loadstart)\\s*=/i', 'x=', $d);",
+        },
+        build: (P, k) => { let d = P.replace(/<\/?(script|img|iframe|body|details|input|video|audio|object|style|link|a|button|select|textarea|marquee)\b[^>]*>/gi, ""); if (k === "r") d = d.replace(/on(load|error|focus|toggle|mouseover|click|pointerover|mouseenter|focusin|loadstart)\s*=/gi, "x="); return page({ path: "/equipo?descripcion=" + enc(P), body: `<h1>Equipo</h1><div class="box"><p>${d}</p></div>` }); },
+        hints: [
+          L("Repasa la lista: no aparece svg ni math. SVG es un lenguaje con sus propios eventos.", "Review the list: neither svg nor math appears. SVG is a language with its own events."),
+          L("Usuario: <svg> acepta onload, y se dispara al crearse.", "User: <svg> accepts onload, and it fires when created."),
+          L("Root: onload está vetado. Las animaciones SMIL tienen eventos propios: onbegin salta al arrancar la animación.", "Root: onload is banned. SMIL animations have their own events: onbegin fires when the animation starts."),
+        ],
+        ref: { u: "<svg onload=alert(1)>", r: "<svg><animate onbegin=alert(1) attributeName=x dur=1s>" },
+        why: L("SVG y MathML traen etiquetas y eventos que casi ninguna lista negra conoce: onbegin, onend, onrepeat… Cada lenguaje embebido en HTML amplía la superficie.", "SVG and MathML bring tags and events almost no blocklist knows: onbegin, onend, onrepeat… Every language embedded in HTML widens the surface."),
+        fix: L("Una lista blanca de etiquetas con un saneador real (DOMPurify), no una lista negra. Y, por encima, codificar la salida cuando no se necesite HTML.", "An allowlist of tags with a real sanitiser (DOMPurify), not a blocklist. And above all, encode the output when no HTML is needed."),
       },
     ]},
 
@@ -691,6 +836,73 @@ const SESSIONS = [
         ref: { u: "[clic](javascript:alert(1))", r: "[clic](javascript&colon;alert(1))" },
         why: L("El filtro compara la cadena en bruto, pero el navegador decodifica &colon; (y &#58;, &#x3a;…) al leer el atributo. Validar antes de decodificar es validar otra cosa.", "The filter compares the raw string, but the browser decodes &colon; (and &#58;, &#x3a;…) when reading the attribute. Validating before decoding validates something else."),
         fix: L("Usa una biblioteca de Markdown con saneado (por ejemplo marked + DOMPurify), valida la URL ya parseada con una lista blanca de esquemas y codifica el href completo, incluido &.", "Use a Markdown library with sanitising (for example marked + DOMPurify), validate the parsed URL against a scheme allowlist and encode the whole href, & included."),
+      },
+    ]},
+  /* ---------------- S10 ---------------- */
+  { id: "s10", icon: "key-round", mins: 40, wstg: ["INPV-01", "CLNT-03"],
+    title: L("Codificaciones y evasión avanzada", "Encodings and advanced evasion"),
+    goal: L("Esquivar filtros de palabras con escapes, entidades y llamadas indirectas, y ver qué pasa cuando se decodifica después de validar.", "Dodge word filters with escapes, entities and indirect calls, and see what happens when data is decoded after validation."),
+    theory: [
+      L("Un filtro y un navegador casi nunca ven el mismo texto. El navegador decodifica entidades HTML en los atributos, interpreta escapes \\u0061 en JavaScript, quita tabuladores de las URL y puede decodificar de nuevo si el servidor lo hace. Cada diferencia es un hueco.", "A filter and a browser almost never see the same text. The browser decodes HTML entities in attributes, interprets \\u0061 escapes in JavaScript, strips tabs from URLs and may decode again if the server does. Every difference is a gap."),
+      L("Para llamar a una función sin nombrarla: window['al'+'ert'], el constructor de Function ([].constructor.constructor('…')()), escapes Unicode en el identificador o base64 con atob. Todas llegan al mismo sitio por caminos que un filtro de palabras no ve.", "To call a function without naming it: window['al'+'ert'], the Function constructor ([].constructor.constructor('…')()), Unicode escapes in the identifier or base64 with atob. All reach the same place through paths a word filter does not see."),
+      L("Decodificar después de validar es un error clásico: el filtro comprueba el texto codificado (%3C no es <) y luego el servidor lo decodifica y ya es HTML. El orden correcto es decodificar, validar y, por último, codificar para el contexto de salida.", "Decoding after validating is a classic mistake: the filter checks the encoded text (%3C is not <) and then the server decodes it and it is HTML. The right order is decode, validate and, last, encode for the output context."),
+      L("La chuleta de payloads del laboratorio agrupa estas técnicas («Codificaciones y entidades», «Sin paréntesis, sin palabras, sin comillas»). Úsala como inspiración y escribe el payload mínimo para cada filtro.", "The lab's payload cheat sheet groups these techniques («Encodings and entities», «No parentheses, no words, no quotes»). Use it as inspiration and write the minimal payload for each filter."),
+    ],
+    res: ["pbox", "owprev", "psctx"],
+    ch: [
+      { id: "s10-palabras", kind: "reflected", ctx: "html", lvl: 3, wstg: "INPV-01",
+        t: L("Sin la palabra alert", "Without the word alert"),
+        brief: L("El filtro sustituye alert, confirm, prompt, print y solved. En root vetan también los nombres que dan acceso a window.", "The filter replaces alert, confirm, prompt, print and solved. At root they also ban the names that give access to window."),
+        field: { label: L("Parámetro mensaje de /contacto", "mensaje parameter of /contact"), ph: "Hola equipo", where: "param", name: "mensaje" },
+        code: {
+          u: "$m = preg_replace('/alert|confirm|prompt|print|solved/i', '[bloqueado]', $_GET['mensaje']);",
+          r: "$m = preg_replace('/alert|confirm|prompt|print|solved|eval|window|self|top|globalThis|frames|parent|document|Function/i', '[bloqueado]', $_GET['mensaje']);",
+        },
+        build: (P, k) => page({ path: "/contacto?mensaje=" + enc(P), body: `<h1>Contacto</h1><div class="box"><p>Tu mensaje: ${P.replace(k === "r" ? /alert|confirm|prompt|print|solved|eval|window|self|top|globalThis|frames|parent|document|Function/gi : /alert|confirm|prompt|print|solved/gi, "[bloqueado]")}</p></div>` }),
+        hints: [
+          L("El filtro busca palabras en el texto. JavaScript permite construir un nombre a partir de trozos.", "The filter looks for words in the text. JavaScript lets you build a name from pieces."),
+          L("Usuario: window['al'+'ert'] llama a alert sin escribir la palabra completa.", "User: window['al'+'ert'] calls alert without writing the whole word."),
+          L("Root: window también está vetado. Todas las funciones heredan el constructor de Function: [].constructor.constructor('…')() compila texto como código.", "Root: window is banned too. Every function inherits the Function constructor: [].constructor.constructor('…')() compiles text as code."),
+        ],
+        ref: { u: "<img src=x onerror=window['al'+'ert'](1)>", r: "<img src=x onerror=[].constructor.constructor('al'+'ert(1)')()>" },
+        why: L("Las listas de palabras no entienden JavaScript: concatenación, acceso por corchetes y constructores llegan a la misma función sin nombrarla. Cuanto más crece la lista, más rutas quedan.", "Word lists do not understand JavaScript: concatenation, bracket access and constructors reach the same function without naming it. The longer the list grows, the more routes remain."),
+        fix: L("No filtres palabras: codifica la salida para que no haya etiqueta que ejecute nada, y añade una CSP sin 'unsafe-eval' para que Function y eval no compilen texto.", "Do not filter words: encode the output so no tag runs anything, and add a CSP without 'unsafe-eval' so Function and eval cannot compile text."),
+      },
+      { id: "s10-unicode", kind: "reflected", ctx: "html", lvl: 3, wstg: "INPV-01",
+        t: L("Entidades y escapes", "Entities and escapes"),
+        brief: L("El filtro de palabras mira el texto en bruto. En root también vetan las entidades numéricas (&#).", "The word filter looks at the raw text. At root numeric entities (&#) are banned too."),
+        field: { label: L("Parámetro bio de /autor", "bio parameter of /author"), ph: "Escribo sobre seguridad", where: "param", name: "bio" },
+        code: {
+          u: "$b = preg_replace('/alert|confirm|prompt|print|solved/i', '[bloqueado]', $_GET['bio']);",
+          r: "$b = preg_replace('/alert|confirm|prompt|print|solved|&#/i', '[bloqueado]', $_GET['bio']);",
+        },
+        build: (P, k) => page({ path: "/autor?bio=" + enc(P), body: `<h1>Autor</h1><div class="box"><p>${P.replace(k === "r" ? /alert|confirm|prompt|print|solved|&#/gi : /alert|confirm|prompt|print|solved/gi, "[bloqueado]")}</p></div>` }),
+        hints: [
+          L("Necesitas un evento que llame a la función, pero sin que el texto contenga la palabra completa.", "You need an event that calls the function, but without the text containing the whole word."),
+          L("Usuario: dentro de un atributo, el navegador decodifica entidades HTML antes de ejecutar el JavaScript: &#97; es la letra a.", "User: inside an attribute, the browser decodes HTML entities before running the JavaScript: &#97; is the letter a."),
+          L("Root: &# está vetado. En JavaScript, un identificador admite escapes Unicode: \\u0061 es la letra a.", "Root: &# is banned. In JavaScript an identifier accepts Unicode escapes: \\u0061 is the letter a."),
+        ],
+        ref: { u: "<img src=x onerror=&#97;lert(1)>", r: "<img src=x onerror=\\u0061lert(1)>" },
+        why: L("El navegador aplica dos decodificaciones que el filtro no ve: entidades HTML en el atributo y escapes Unicode en el identificador. Un filtro de texto nunca ve el nombre real.", "The browser applies two decodings the filter does not see: HTML entities in the attribute and Unicode escapes in the identifier. A text filter never sees the real name."),
+        fix: L("Codifica la salida (&lt; en lugar de <). Si tienes que aceptar HTML, un saneador basado en un analizador real, que trabaja con el DOM ya decodificado.", "Encode the output (&lt; instead of <). If you must accept HTML, a sanitiser built on a real parser, which works on the already-decoded DOM."),
+      },
+      { id: "s10-doble", kind: "reflected", ctx: "html", lvl: 3, wstg: "INPV-01",
+        t: L("Decodificar después de validar", "Decoding after validating"),
+        brief: L("El servidor codifica < y >, y después decodifica el texto «por si venía con %XX». En root también borra %3C y %3E.", "The server encodes < and > and then decodes the text «in case it came with %XX». At root it also deletes %3C and %3E."),
+        field: { label: L("Parámetro titulo de /enlace", "titulo parameter of /link"), ph: "Mi artículo", where: "param", name: "titulo" },
+        code: {
+          u: "$t = htmlspecialchars($_GET['titulo']);\n$t = urldecode($t);            // ¿decodifica DESPUÉS?\n?><h2><?= $t ?></h2>",
+          r: "$t = htmlspecialchars($_GET['titulo']);\n$t = preg_replace('/%3[CE]/i', '', $t);   // una pasada\n$t = urldecode($t);\n?><h2><?= $t ?></h2>",
+        },
+        build: (P, k) => { let t = k === "r" ? F.html(P).replace(/%3[CE]/gi, "") : F.angles(P); try { t = decodeURIComponent(t); } catch (e) {} return page({ path: "/enlace?titulo=" + enc(P), body: `<h1>Enlace</h1><div class="box"><h2>${t}</h2></div>` }); },
+        hints: [
+          L("Escribe %3Cb%3Ehola%3C/b%3E y mira si sale en negrita: el texto codificado esquiva la validación.", "Type %3Cb%3Ehola%3C/b%3E and see if it shows in bold: the encoded text dodges the validation."),
+          L("Usuario: codifica con %XX los caracteres que el filtro busca (< es %3C, > es %3E, el espacio %20).", "User: encode with %XX the characters the filter looks for (< is %3C, > is %3E, space is %20)."),
+          L("Root: borran %3C y %3E una sola vez. Escribe uno dentro de otro para que, al borrar el de dentro, se forme el de fuera.", "Root: they delete %3C and %3E only once. Write one inside another so that deleting the inner one forms the outer one."),
+        ],
+        ref: { u: "%3Csvg%20onload%3Dalert(1)%3E", r: "%3%3cCsvg%20onload%3Dalert(1)%3%3eE" },
+        why: L("El orden importa: decodificar después de validar deja pasar justo lo que el filtro quería parar. Y un borrado de una pasada se puede reconstruir, igual que en los filtros de <script>.", "Order matters: decoding after validating lets through exactly what the filter wanted to stop. And a single-pass deletion can be rebuilt, just like in <script> filters."),
+        fix: L("Decodifica primero (una sola vez), valida el resultado y codifica por último con htmlspecialchars para el contexto de salida. Nunca decodifiques la salida ya codificada.", "Decode first (exactly once), validate the result and encode last with htmlspecialchars for the output context. Never decode output that is already encoded."),
       },
     ]},
 ];

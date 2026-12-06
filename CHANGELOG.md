@@ -1,5 +1,36 @@
 # Cambios
 
+## 1.3.0 · 2026-12-06
+
+La chuleta pasa de un puñado de ejemplos a una referencia de verdad, hay 11 retos más y el acento «Solar» pasa a naranja eléctrico.
+
+### Nuevo
+- **Chuleta de payloads** (`#/contextos`): 411 payloads en 18 grupos (etiquetas, eventos, atributos con y sin comillas, URLs, JavaScript, plantillas, SVG y MathML, políglotas, filtros, codificaciones, sumideros del DOM, CSP y frameworks). Buscador, filtro por contexto, chips por grupo con su contador, botón de copiar en cada payload y estado vacío. Los 9 contextos con su defensa siguen debajo.
+- **Cada payload de la chuleta está probado** en la caja de arena (`tests/cheat.test.mjs`): ejecuta lo que dice o, si está marcado como negativo, no ejecuta. Solo dispara `alert`, `print`, `confirm`, `prompt` o `solved()`; un escáner de tokens prohíbe cookies, red, almacenamiento y demás.
+- **Lista del profe (payload-box)** en la misma vista, pestaña aparte: el [All-In-One.txt](https://github.com/payload-box/xss-payload-list/blob/main/Payloads/All-In-One.txt) completo (1184 líneas) se guarda en `src/data/payload-box-all-in-one.txt` con cabecera de atribución (URL, autor payload-box, y que el README muestra una insignia MIT aunque no hay archivo LICENSE). Buscador, contador, botón de copiar y lista virtualizada. Se pinta solo como texto: no se ejecuta ni se interpreta como HTML.
+- **Licencia y atribución**: la chuleta de 411 es de redacción propia (no se copia de la lista). La lista del curso se incluye con atribución, porque su README declara MIT, dejando constancia de que el repositorio no trae archivo LICENSE. Atribución visible en las dos pestañas y en el README.
+- **11 retos nuevos** (38 en total, 76 flags, 1920 XP), cada uno con flag de usuario y de root, tres pistas, solución, defensa y prueba WSTG:
+  - S02: `s02-sincomillas` (atributo sin comillas) y `s02-entidades` (`href` con entidades HTML).
+  - S03: `s03-onclick` (cadena JavaScript dentro de un manejador `onclick`).
+  - S04: `s04-comentario` (salir de un comentario HTML, incluido `--!>`).
+  - S05: `s05-outer` (`outerHTML`) y `s05-write` (`document.write`).
+  - S06: `s06-espacios` (filtro sin espacios) y `s06-svg` (SVG y SMIL).
+  - **Sesión 10 · Codificaciones y evasión avanzada**: `s10-palabras` (palabras vetadas por concatenación y `constructor`), `s10-unicode` (entidades y `\u0061`) y `s10-doble` (doble codificación de URL).
+- **Acento «Naranja eléctrico»** en modo oscuro (`#ff7a1a`) y claro (`#ff6a00` en rellenos y `#a03600` para texto, con contraste de 7:1). El color de avatar «Ámbar» del perfil también pasa a naranja eléctrico.
+- La caja de arena dispara también eventos de SVG y MathML con un clic sintético, y los `javascript:` de enlaces que no son HTML.
+
+### Cambiado
+- **El acento «Solar» desaparece**: se sustituye por el naranja eléctrico (quien lo tuviera elegido pasa a naranja) y los avisos, insignias y fichas de calendario usan naranja.
+- Nuevo token `--accent-fill` para rellenos y anillos, separado de `--accent`, que se queda para el texto.
+- La navegación llama «Chuleta» a la vista de contextos.
+
+### Pruebas
+- 76 flags en Playwright (todas con su solución de referencia y ninguna con una entrada inofensiva).
+- `tests/cheat.test.mjs`: tamaño, grupos, bilingüe, sin duplicados, sin tokens prohibidos y ejecución real de cada payload.
+- `tests/ui.test.mjs`: la chuleta busca, filtra, cuenta, copia el payload exacto y limpia los filtros; la lista del profe carga, busca, cuenta, copia y no se pinta como HTML.
+- La lista del profe no se lanza en la caja de arena: solo se comprueba que carga y que la interfaz la trata como texto.
+- `tests/repo.test.mjs`: sin el tono antiguo (también en el perfil), naranja eléctrico en los dos modos, atribución en la chuleta y el README, y versión 1.3.0.
+
 ## 1.2.0 · 2026-12-06
 
 Perfil como en el resto del ecosistema (Megalodon, Risk Manager…).
@@ -16,6 +47,7 @@ Perfil como en el resto del ecosistema (Megalodon, Risk Manager…).
 ### Pruebas
 - `state.test`: saneado del perfil y su paso por importar.
 - `ui.test`: editar, persistir, escapar un nombre con HTML, sobrevivir a «Borrar progreso», vaciar y el acceso móvil a 320 px.
+
 
 ## 1.1.0 · 2026-12-06
 

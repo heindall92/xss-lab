@@ -1,4 +1,4 @@
-// XSS Lab · compilación: concatena data, engine, state, core, about, app + iconos en un HTML con CSS/fuentes,
+// XSS Lab · compilación: concatena data, cheat (+ cheat.txt), engine, state, core, about, app + iconos en un HTML con CSS/fuentes,
 // copia sandbox.html al dist y fija la CSP con hashes. Sin dependencias: solo Node.
 import { readFileSync, writeFileSync, mkdirSync, existsSync, copyFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -37,8 +37,9 @@ function iconChunk(src) {
 const FAVICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#3d78ff"/><g fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" transform="translate(14 14) scale(1.5)"><path d="M12 3c-1.2 2.5-2 5.2-2 8a6 6 0 0 0 12 0c0-2.8-.8-5.5-2-8"/><path d="M12 3v18"/><path d="M8 14h8"/><circle cx="9" cy="10" r="1" fill="#fff" stroke="none"/><circle cx="15" cy="10" r="1" fill="#fff" stroke="none"/></g></svg>`;
 
 export function build() {
-  const files = ['src/data.js', 'src/engine.js', 'src/state.js', 'src/core.js', 'src/about.js', 'src/profile.js', 'src/app.js'];
+  const files = ['src/data.js', 'src/cheat.js', 'src/engine.js', 'src/state.js', 'src/core.js', 'src/about.js', 'src/profile.js', 'src/app.js'];
   const parts = files.map(f => `/* ${f} */\n${rd(f)}`);
+  parts.unshift(`/* src/cheat.txt */\nconst CHEAT_TXT = ${JSON.stringify(rd('src/cheat.txt'))};\n/* src/data/payload-box-all-in-one.txt */\nconst PBOX_TXT = ${JSON.stringify(rd('src/data/payload-box-all-in-one.txt'))};`);
   const allSrc = parts.join('\n');
   // </script> dentro de cadenas del contenido cerraría el bloque en línea: se escribe <\/script (mismo valor en JS).
   const script = [iconChunk(allSrc), allSrc].join('\n').replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--');

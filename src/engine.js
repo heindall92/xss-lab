@@ -59,11 +59,12 @@ window.solved=function(m){send("call",{fn:"solved",arg:arguments.length?s(m):""}
 window.__lab={ok:function(m){send("legit",{arg:s(m)})}};
 addEventListener("error",function(e){send("error",{msg:String(e.message||"Error")})});
 document.addEventListener("securitypolicyviolation",function(e){send("csp",{dir:String(e.effectiveDirective||e.violatedDirective||""),uri:String(e.blockedURI||"")})});
-document.addEventListener("click",function(e){var a=e.target&&e.target.closest&&e.target.closest("a[href]");if(!a)return;e.preventDefault();if(a.protocol==="javascript:"){var c;try{c=decodeURIComponent(a.href.slice(11))}catch(x){c=a.href.slice(11)}try{(0,eval)(c)}catch(x){setTimeout(function(){throw x})}}},true);
+document.addEventListener("click",function(e){var a=e.target&&e.target.closest&&e.target.closest("a[href]");if(!a)return;e.preventDefault();var h=a.protocol===undefined?String(a.getAttribute("href")||"").replace(/^[\\u0000-\\u0020]+/,"").replace(/[\\t\\n\\r]/g,""):a.href;if(a.protocol==="javascript:"||(a.protocol===undefined&&/^javascript:/i.test(h))){var c;try{c=decodeURIComponent(h.slice(11))}catch(x){c=h.slice(11)}try{(0,eval)(c)}catch(x){setTimeout(function(){throw x})}}},true);
 function bot(){var els=[].slice.call(document.querySelectorAll("body *"));
 if(V.hover)els.forEach(function(el){["pointerover","pointerenter","mouseover","mouseenter"].forEach(function(t){try{el.dispatchEvent(new MouseEvent(t,{bubbles:!/enter/.test(t),cancelable:true}))}catch(e){}})});
 if(V.focus)els.forEach(function(el){if(el.tabIndex>=0||el.hasAttribute("tabindex")){try{el.dispatchEvent(new FocusEvent("focus"));el.dispatchEvent(new FocusEvent("focusin",{bubbles:true}))}catch(e){}}});
-if(V.click)els.forEach(function(el){if(el.matches("a[href],button,[data-victima]")){try{el.click()}catch(e){}}});
+if(V.click)els.forEach(function(el){if(el.matches("a[href],button,[data-victima]")){try{if(el.click)el.click();else el.dispatchEvent(new MouseEvent("click",{bubbles:true,cancelable:true}))}catch(e){}}});
+if(V.synth)els.forEach(function(el){[].slice.call(el.attributes).forEach(function(a){var m=/^on(.+)$/.exec(a.name);if(m&&/^(click|dblclick|mouse(down|up|move|out|leave)|contextmenu|auxclick|wheel|pointer(down|up|move)|touchstart|key(down|up|press)|input|change|select|paste|copy|cut|invalid|submit|reset|drag\\w*|drop|scroll|focusout|blur)$/.test(m[1]))try{el.dispatchEvent(new Event(m[1],{bubbles:true,cancelable:true}))}catch(e){}})});
 setTimeout(function(){send("bot",{})},450)}
 addEventListener("load",function(){setTimeout(bot,60)});
 })();`;
