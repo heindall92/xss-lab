@@ -1,6 +1,6 @@
 {
   "name": "xss-lab",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "XSS Lab: laboratorio interactivo de Cross-Site Scripting por sesiones para preparar el eWPT, todo simulado en el navegador.",
   "author": "Yoandy Ramírez Delgado <yoandyramirezdelgado@gmail.com>",

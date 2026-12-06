@@ -43,9 +43,17 @@ export function build() {
   // </script> dentro de cadenas del contenido cerraría el bloque en línea: se escribe <\/script (mismo valor en JS).
   const script = [iconChunk(allSrc), allSrc].join('\n').replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--');
   let style = rd('src/style.css') + '\n' + rd('src/pin.css');
-  // hero as data uri if referenced
-  if (existsSync(join(ROOT, 'src/assets/hero.webp'))) {
-    style = style.replaceAll('__HERO_WEBP__', `data:image/webp;base64,${b64('src/assets/hero.webp')}`);
+  // hero as data uri if referenced; si no hay arte claro, se reutiliza el oscuro
+  const heroDark = existsSync(join(ROOT, 'src/assets/hero.webp'));
+  const heroLight = existsSync(join(ROOT, 'src/assets/hero-light.webp'));
+  if (heroDark) {
+    const darkUri = `data:image/webp;base64,${b64('src/assets/hero.webp')}`;
+    style = style.replaceAll('__HERO_WEBP__', darkUri);
+    style = style.replaceAll('__HERO_LIGHT_WEBP__', heroLight ? `data:image/webp;base64,${b64('src/assets/hero-light.webp')}` : darkUri);
+    const lightInk = heroLight
+      ? `[data-theme="light"] .hero-banner{--hero-ink:#0e1216;--hero-ink-2:#29313b;--hero-accent:var(--accent);}`
+      : '/* sin hero-light.webp: el arte oscuro mantiene texto claro */';
+    style = style.replaceAll('/* __HERO_LIGHT_INK__ */', lightInk);
   }
   for (const [k, p] of Object.entries(FONTS)) style = style.replaceAll(k, `data:font/woff2;base64,${b64(p)}`);
   if (/__FONT_/.test(style)) throw new Error('Falta incrustar una fuente');

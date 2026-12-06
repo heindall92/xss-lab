@@ -74,7 +74,7 @@ La única prueba de éxito es que la página llame a `alert()`, `print()`, `conf
   </tbody>
   <tfoot>
     <tr>
-      <td colspan="2"><code>version: 1.0.0&nbsp;&nbsp;·&nbsp;&nbsp;WSTG: v4.2&nbsp;&nbsp;·&nbsp;&nbsp;licencia: propietaria</code></td>
+      <td colspan="2"><code>version: 1.0.1&nbsp;&nbsp;·&nbsp;&nbsp;WSTG: v4.2&nbsp;&nbsp;·&nbsp;&nbsp;licencia: propietaria</code></td>
     </tr>
   </tfoot>
 </table>
