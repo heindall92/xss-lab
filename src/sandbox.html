@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<!-- XSS Lab · caja de arena. Aquí, y solo aquí, se ejecutan los payloads.
+     · Se carga en un <iframe sandbox="allow-scripts"> SIN allow-same-origin: origen opaco, sin acceso a la app,
+       a su localStorage ni a sus cookies; sin ventanas emergentes, formularios, modales ni navegación de la ventana superior.
+     · Es un documento aparte (no srcdoc ni data:) porque esos heredan la CSP estricta de la app y no dejarían
+       ejecutar ningún payload. Esta CSP permite scripts en línea, pero corta TODA la red: ni fetch, ni imágenes
+       remotas, ni formularios, ni marcos. La app, además, solo permite enmarcar 'self' (frame-src), así que el
+       marco tampoco puede navegar a un sitio externo.
+     · Recibe la página vulnerable por postMessage solo de su ventana madre y la escribe con document.write. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' data:; style-src 'unsafe-inline'; img-src data:; font-src data:; media-src data:; connect-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="x-dns-prefetch-control" content="off">
+<meta name="referrer" content="no-referrer">
+<title>XSS Lab · sandbox</title>
+<script>
+(function () {
+  var done = false;
+  addEventListener("message", function (e) {
+    if (done || e.source !== parent) return;
+    var d = e.data;
+    if (!d || d.type !== "xsslab:render" || typeof d.html !== "string") return;
+    done = true;
+    try { history.replaceState(null, "", location.pathname + (d.search ? "?" + d.search : "") + (d.hash ? "#" + d.hash : "")); } catch (_) {}
+    document.open(); document.write(d.html); document.close();
+  });
+  parent.postMessage({ type: "xsslab:ready" }, "*");
+})();
+</script>
+</head>
+<body></body>
+</html>
