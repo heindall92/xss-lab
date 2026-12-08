@@ -1,5 +1,15 @@
 # Cambios
 
+## 1.3.2 · 2026-12-08
+
+Héroe nuevo con el camaleón de Yoandy, uno para cada tema, y entero en cualquier pantalla.
+
+### Cambiado
+- **Héroe según el tema**: el modo oscuro usa `src/assets/hero-dark.webp` (fondo azul marino) y el modo claro `src/assets/hero-light.webp` (fondo blanco y azul claro). Cambia al momento con el botón de tema o Shift+T, porque depende del atributo `data-theme` y no solo de `prefers-color-scheme`. Las dos imágenes están optimizadas en WebP con calidad alta.
+- **Camaleón entero**: en tarjetas estrechas (móvil, o escritorio con la barra lateral, medido con container queries) el texto va arriba y el arte completo debajo, en su proporción 16:9 y sin el zoom que antes recortaba la cola. En esas anchuras también se cortaba el segundo botón; ya no.
+- **Bordes fundidos**: el fondo de la tarjeta y el degradado entre el texto y el arte usan el color del borde de cada imagen (azul marino en oscuro, azul claro en claro). Sombras suaves, sin bordes y sin ocre.
+- **Contraste del texto** del héroe en torno a 7:1 o más en los dos temas.
+
 ## 1.3.1 · 2026-12-08
 
 El perfil empieza en blanco, para que cada persona ponga sus propios datos.

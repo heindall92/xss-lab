@@ -388,12 +388,17 @@ main:focus, main:focus-visible { outline: none; }
 .stat b.tm { font-size: 1.2rem; line-height: 1.45; }
 
 /* ---------- XSS Lab: hero, retos, caja de arena ---------- */
+/* Héroe según el tema (atributo data-theme, también con el cambio manual): oscuro = hero-dark.webp, claro = hero-light.webp.
+   Escritorio: el arte 16:9 llena la tarjeta y el texto va sobre la zona izquierda, libre.
+   Tarjeta estrecha (móvil, o escritorio con barra lateral): texto arriba sobre el color del borde superior del arte y el arte
+   completo debajo, sin recortes, con un degradado suave entre ambos. El contenedor .hero-zone mide el ancho real de la tarjeta. */
+.hero-zone { container: hero / inline-size; }
 .hero-banner {
   --hero-img: url(__HERO_WEBP__);
-  --hero-navy: #00091b;
+  --hero-bg: #000f25;
   --hero-ink: #f2f6ff;
-  --hero-ink-2: #c9d7f0;
-  --hero-accent: #9ec0ff;
+  --hero-ink-2: #dbe6ff;
+  --hero-accent: #c3d6ff;
   position: relative;
   display: grid;
   grid-template-columns: minmax(16rem, 0.92fr) minmax(0, 1.18fr);
@@ -401,8 +406,8 @@ main:focus, main:focus-visible { outline: none; }
   gap: 0;
   padding: 0;
   overflow: hidden;
-  aspect-ratio: 16 / 9;
-  background: var(--hero-navy) var(--hero-img) center / cover no-repeat;
+  aspect-ratio: 1672 / 941;
+  background: var(--hero-bg) var(--hero-img) center / 100% 100% no-repeat;
   color: var(--hero-ink);
   box-shadow: 0 16px 48px rgb(0 8 28 / .55), 0 0 64px rgb(10 60 150 / .22);
 }
@@ -416,21 +421,40 @@ main:focus, main:focus-visible { outline: none; }
 .hero-art { display: none; }
 [data-theme="light"] .hero-banner {
   --hero-img: url(__HERO_LIGHT_WEBP__);
-  box-shadow: 0 18px 44px rgb(15 40 90 / .16), 0 0 80px rgb(80 140 220 / .18);
+  box-shadow: 0 1px 2px rgb(20 60 120 / .06), 0 18px 44px rgb(30 80 160 / .14), 0 0 80px rgb(90 160 235 / .16);
 }
+[data-theme="light"] .hero-banner .btn { background: rgb(22 67 191 / .13); }
+[data-theme="light"] .hero-banner .btn-ghost, [data-theme="light"] .hero-banner .btn.ghost { background: rgb(22 67 191 / .07); }
 /* __HERO_LIGHT_INK__ */
 @media (hover: hover) and (pointer: fine) {
   .hero-banner .btn:hover { background: rgb(150 195 255 / .42); color: var(--hero-ink); }
   .hero-banner .btn-ghost:hover, .hero-banner .btn.ghost:hover { background: rgb(255 255 255 / .16); color: var(--hero-ink); }
+  [data-theme="light"] .hero-banner .btn:hover { background: rgb(22 67 191 / .22); }
+  [data-theme="light"] .hero-banner .btn-ghost:hover, [data-theme="light"] .hero-banner .btn.ghost:hover { background: rgb(22 67 191 / .13); }
+}
+@container hero (max-width: 720px) {
+  .hero-banner { grid-template-columns: minmax(0, 1fr); aspect-ratio: auto; background-image: none; background-color: var(--hero-bg); }
+  .hero-banner .hero-copy { max-width: none; width: auto; padding: 24px 22px 18px; }
+  .hero-art {
+    position: relative;
+    display: block;
+    aspect-ratio: 1672 / 941;
+    background: var(--hero-bg) var(--hero-img) center / 100% 100% no-repeat;
+  }
+  /* Degradado del color del borde superior del arte hacia transparente: une el texto y el arte sin salto de color. */
+  .hero-art::before { content: ""; position: absolute; inset: 0 0 auto; height: 16%; background: linear-gradient(to bottom, var(--hero-bg), transparent); pointer-events: none; }
 }
 @media (max-width: 760px) {
-  .hero-banner { grid-template-columns: 1fr; aspect-ratio: auto; background-image: none; background-color: var(--hero-navy); }
+  /* Respaldo para navegadores sin container queries. */
+  .hero-banner { grid-template-columns: minmax(0, 1fr); aspect-ratio: auto; background-image: none; background-color: var(--hero-bg); }
   .hero-banner .hero-copy { max-width: none; width: auto; padding: 22px 20px 14px; }
-  .hero-art { display: block; aspect-ratio: 6 / 5; background: var(--hero-navy) var(--hero-img) 100% 44% / 142% auto no-repeat; }
+  .hero-art { position: relative; display: block; aspect-ratio: 1672 / 941; background: var(--hero-bg) var(--hero-img) center / 100% 100% no-repeat; }
+  .hero-art::before { content: ""; position: absolute; inset: 0 0 auto; height: 16%; background: linear-gradient(to bottom, var(--hero-bg), transparent); pointer-events: none; }
 }
 @media (prefers-reduced-transparency: reduce) {
   .hero-banner .btn, .hero-banner .btn-ghost { backdrop-filter: none; -webkit-backdrop-filter: none; }
 }
+
 .lab-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(280px, 0.9fr); gap: 16px; align-items: start; }
 @media (max-width: 960px) { .lab-grid { grid-template-columns: 1fr; } }
 .payload { font-family: var(--font-mono); font-size: .85rem; min-height: 72px; }
