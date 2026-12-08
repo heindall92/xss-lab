@@ -1,5 +1,16 @@
 # Cambios
 
+## 1.3.1 · 2026-12-08
+
+El perfil empieza en blanco, para que cada persona ponga sus propios datos.
+
+### Cambiado
+- El nombre del perfil no trae ningún valor por defecto. El campo muestra el marcador neutro «Tu nombre» / «Your name», y la tarjeta y la barra lateral invitan a crearlo.
+- Si un perfil guardado coincide con el texto fijo antiguo de la barra lateral («Yoandy Ramírez · Huelva»), se trata como vacío. Los perfiles que cada persona haya escrito se conservan.
+- El campo de nombre usa `autocomplete="off"` para que el navegador no rellene un nombre guardado.
+- Ajustes incluye una fila «Perfil» que abre `#/perfil`.
+
+
 ## 1.3.0 · 2026-12-06
 
 La chuleta pasa de un puñado de ejemplos a una referencia de verdad, hay 11 retos más y el acento «Solar» pasa a naranja eléctrico.

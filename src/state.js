@@ -9,11 +9,16 @@ const PROFILE_ROLES = ["pentester", "bugbounty", "appsec", "dev", "soc", "audito
 const PROFILE_COLORS = ["azul", "turquesa", "verde", "naranja", "coral", "violeta"];
 const PROFILE_MAX = { name: 60, roleOther: 40 };
 const cleanText = (v, n) => String(v ?? "").replace(/[\u0000-\u001f\u007f]/g, "").replace(/\s+/g, " ").trim().slice(0, n);
+/* Antes de la 1.2 la barra lateral traía fijo el nombre del autor («Yoandy Ramírez · Huelva», iniciales «YR»).
+   Si un perfil guardado coincide exactamente con ese texto antiguo, se trata como vacío: el perfil es de quien usa el lab. */
+const OLD_DEFAULT_NAMES = ["yoandy ramírez · huelva", "yoandy ramirez · huelva"];
 function cleanProfile(o) {
   o = o && typeof o === "object" ? o : {};
   const role = PROFILE_ROLES.includes(o.role) ? o.role : "";
   const color = o.color === "ambar" ? "naranja" : o.color;
-  return { name: cleanText(o.name, PROFILE_MAX.name), kind: PROFILE_KINDS.includes(o.kind) ? o.kind : "", role, roleOther: role === "other" ? cleanText(o.roleOther, PROFILE_MAX.roleOther) : "", color: PROFILE_COLORS.includes(color) ? color : "azul" };
+  let name = cleanText(o.name, PROFILE_MAX.name);
+  if (OLD_DEFAULT_NAMES.includes(name.toLowerCase())) name = "";
+  return { name, kind: PROFILE_KINDS.includes(o.kind) ? o.kind : "", role, roleOther: role === "other" ? cleanText(o.roleOther, PROFILE_MAX.roleOther) : "", color: PROFILE_COLORS.includes(color) ? color : "azul" };
 }
 const emptyState = () => ({ v: 1, flags: {}, hints: {}, notes: {}, plan: {}, steps: {}, log: [], profile: cleanProfile(), updated: 0 });
 
