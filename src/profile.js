@@ -75,7 +75,8 @@ function viewProfile() {
     </div>
     <div class="stack">
       <section class="card pf-form" aria-labelledby="pf-form-t"><div class="h2row">${ic("pencil")}<h2 id="pf-form-t">${tx("Edita tus datos", "Edit your details")}</h2></div>
-        <div class="field"><label for="pf-name">${tx("Nombre", "Name")}</label><input id="pf-name" class="input" type="text" data-pf="name" maxlength="${PROFILE_MAX.name}" autocomplete="name" spellcheck="false" value="${esc(p.name)}" placeholder="${tx("Cómo quieres que te llame", "What should we call you")}"></div>
+        <div class="field"><label for="pf-name">${tx("Nombre", "Name")}</label><input id="pf-name" class="input" type="text" data-pf="name" maxlength="${PROFILE_MAX.name}" autocomplete="off" spellcheck="false" value="${esc(p.name)}" placeholder="${tx("Tu nombre", "Your name")}">
+        <p class="small muted pf-hint" data-pf-hint>${tx("Empieza en blanco: escribe aquí tu nombre. Se guarda solo en este navegador.", "It starts blank: type your name here. It is stored only in this browser.")}</p></div>
         <fieldset class="field"><legend>${tx("Tipo de perfil", "Profile type")}</legend><div class="pchips">${kinds}</div></fieldset>
         <div class="field"><label for="pf-role">${tx("Rol", "Role")}</label><select id="pf-role" class="input" data-pf="role"><option value="" ${p.role ? "" : "selected"}>${tx("Elige tu rol", "Choose your role")}</option>${roles}</select></div>
         <div class="field" data-pf-other ${p.role === "other" ? "" : "hidden"}><label for="pf-other">${tx("¿Cuál es tu rol?", "What is your role?")}</label><input id="pf-other" class="input" type="text" data-pf="roleOther" maxlength="${PROFILE_MAX.roleOther}" spellcheck="false" value="${esc(p.roleOther)}"></div>

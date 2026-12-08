@@ -51,3 +51,9 @@ test('el color de avatar ámbar del perfil pasa a naranja eléctrico', () => {
   const p = M.cleanProfile({ name: 'Lu', kind: 'pro', role: 'appsec', color: 'ambar' });
   assert.equal(p.color, 'naranja');
 });
+
+test('el nombre fijo antiguo del autor no se usa como perfil por defecto', () => {
+  assert.equal(M.emptyState().profile.name, '');
+  assert.equal(M.cleanProfile({ name: 'Yoandy Ramírez · Huelva' }).name, '');
+  assert.equal(M.cleanProfile({ name: 'Ana Ruiz' }).name, 'Ana Ruiz');
+});
