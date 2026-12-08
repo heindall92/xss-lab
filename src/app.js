@@ -106,6 +106,7 @@ function viewHome() {
     : t.done === SESSIONS.length ? tx("Has completado las sesiones guiadas. Entra en Auditoría o repasa la chuleta de contextos.", "You finished the guided sessions. Open Audit or review the contexts cheat sheet.")
     : tx(`Llevas ${t.flags} de ${t.flagsMax} flags y ${t.xp} XP. Sigue donde lo dejaste.`, `You have ${t.flags} of ${t.flagsMax} flags and ${t.xp} XP. Pick up where you left off.`);
   return `${head("bug", "XSS Lab", tx("Aprende Cross-Site Scripting", "Learn Cross-Site Scripting"), esc(hello))}
+  <div class="hero-zone">
   <section class="card hero-banner" aria-labelledby="hero-t">
     <div class="hero-copy"><span class="eyebrow">${ic("bug", "sm")} ${tx("Laboratorio · eWPT", "Lab · eWPT")}</span>
       <h2 id="hero-t">XSS Lab</h2>
@@ -115,6 +116,7 @@ function viewHome() {
     </div>
     <div class="hero-art" aria-hidden="true"></div>
   </section>
+  </div>
   <div class="split" data-sty="margin-top:18px">
     <div class="stack">
       <section class="card" aria-labelledby="h-prog">

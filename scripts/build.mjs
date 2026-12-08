@@ -45,14 +45,14 @@ export function build() {
   const script = [iconChunk(allSrc), allSrc].join('\n').replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--');
   let style = rd('src/style.css') + '\n' + rd('src/pin.css');
   // hero as data uri if referenced; si no hay arte claro, se reutiliza el oscuro
-  const heroDark = existsSync(join(ROOT, 'src/assets/hero.webp'));
+  const heroDark = existsSync(join(ROOT, 'src/assets/hero-dark.webp'));
   const heroLight = existsSync(join(ROOT, 'src/assets/hero-light.webp'));
   if (heroDark) {
-    const darkUri = `data:image/webp;base64,${b64('src/assets/hero.webp')}`;
+    const darkUri = `data:image/webp;base64,${b64('src/assets/hero-dark.webp')}`;
     style = style.replaceAll('__HERO_WEBP__', darkUri);
     style = style.replaceAll('__HERO_LIGHT_WEBP__', heroLight ? `data:image/webp;base64,${b64('src/assets/hero-light.webp')}` : darkUri);
     const lightInk = heroLight
-      ? `[data-theme="light"] .hero-banner{--hero-ink:#0e1216;--hero-ink-2:#29313b;--hero-accent:var(--accent);}`
+      ? `[data-theme="light"] .hero-banner{--hero-bg:#dfedfa;--hero-ink:#0e1216;--hero-ink-2:#1d2a3d;--hero-accent:#0b2a6b;}`
       : '/* sin hero-light.webp: el arte oscuro mantiene texto claro */';
     style = style.replaceAll('/* __HERO_LIGHT_INK__ */', lightInk);
   }

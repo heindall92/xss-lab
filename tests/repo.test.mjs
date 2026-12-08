@@ -73,11 +73,11 @@ test('la chuleta enlaza y atribuye la lista de payload-box, y el README lo dice'
   assert.match(app, /Lista del profe/);
 });
 
-test('la versión es 1.3.1 en package.json, el lock y el CHANGELOG', () => {
+test('la versión es 1.3.2 en package.json, el lock y el CHANGELOG', () => {
   const pkg = JSON.parse(rd('package.json')), lock = JSON.parse(rd('package-lock.json'));
-  assert.equal(pkg.version, '1.3.1');
-  assert.equal(lock.version, '1.3.1');
-  assert.equal(lock.packages[''].version, '1.3.1');
-  assert.match(rd('CHANGELOG.md'), /^## 1\.3\.1\b/m);
+  assert.equal(pkg.version, '1.3.2');
+  assert.equal(lock.version, '1.3.2');
+  assert.equal(lock.packages[''].version, '1.3.2');
+  assert.match(rd('CHANGELOG.md'), /^## 1\.3\.2\b/m);
   assert.match(rd('CHANGELOG.md'), /^## 1\.2\.0\b/m);
 });
