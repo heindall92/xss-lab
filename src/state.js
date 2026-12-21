@@ -20,7 +20,7 @@ function cleanProfile(o) {
   if (OLD_DEFAULT_NAMES.includes(name.toLowerCase())) name = "";
   return { name, kind: PROFILE_KINDS.includes(o.kind) ? o.kind : "", role, roleOther: role === "other" ? cleanText(o.roleOther, PROFILE_MAX.roleOther) : "", color: PROFILE_COLORS.includes(color) ? color : "azul" };
 }
-const emptyState = () => ({ v: 1, flags: {}, hints: {}, notes: {}, plan: {}, steps: {}, log: [], profile: cleanProfile(), updated: 0 });
+const emptyState = () => ({ v: 1, flags: {}, hints: {}, notes: {}, plan: {}, steps: {}, drills: {}, log: [], profile: cleanProfile(), updated: 0 });
 
 /* Todos los retos: los de las sesiones guiadas y los de Auditoría, en un único índice. */
 const ALL_CH = [];
@@ -50,6 +50,8 @@ function cleanState(raw) {
     const ok = [...new Set(l.filter(i => Number.isInteger(i) && i >= 0 && i < (a.steps || []).length))].sort((x, y) => x - y);
     if (ok.length) s.steps[id] = ok;
   }
+  // Ejercicios del entreno resueltos: { "n1-negrita": fecha }. No dan XP: los rangos siguen dependiendo de los retos.
+  if (raw.drills && typeof raw.drills === "object") for (const [id, t] of Object.entries(raw.drills)) if (DRILL_BY.has(id) && Number.isFinite(t) && t > 0) s.drills[id] = t;
   if (raw.plan && typeof raw.plan === "object") for (const [d, l] of Object.entries(raw.plan)) if (/^\d{4}-\d{2}-\d{2}$/.test(d) && Array.isArray(l)) { const ok = [...new Set(l.filter(i => sid.has(i)))]; if (ok.length) s.plan[d] = ok; }
   s.profile = cleanProfile(raw.profile);
   if (Array.isArray(raw.log)) s.log = raw.log.filter(e => e && cid.has(e.id) && Number.isFinite(e.t) && (e.k === "u" || e.k === "r")).slice(-500).map(e => ({ t: e.t, id: e.id, k: e.k }));

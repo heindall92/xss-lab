@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 
 const rd = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 
@@ -14,7 +15,7 @@ test('la caja de arena: allow-scripts sin allow-same-origin y CSP sin red', () =
 });
 
 test('ningún reto toca cookies, credenciales, teclado ni red', () => {
-  const code = rd('src/data.js') + rd('src/engine.js') + rd('src/cheat.js') + rd('src/cheat.txt');
+  const code = rd('src/data.js') + rd('src/engine.js') + rd('src/inspector.js') + rd('src/drills.js') + rd('src/cheat.js') + rd('src/cheat.txt');
   for (const re of [/document\.cookie/, /\bfetch\(/, /XMLHttpRequest/, /sendBeacon/, /new Image\(\)\.src\s*=/, /WebSocket/, /addEventListener\(["']key/, /localStorage\./, /colector|collector|exfil/i]) {
     const hit = code.split('\n').find(l => re.test(l) && !/^\s*(\/\/|\*|\/\*)/.test(l) && !/\bL\("/.test(l) && !/new Image\(\); i\.src/.test(l));
     assert.equal(hit, undefined, `${re} aparece en: ${hit}`);
@@ -26,6 +27,10 @@ test('la app compila sin recursos externos y con CSP por hash', async () => {
   const html = build();
   assert.match(html, /script-src 'sha256-/);
   assert.match(html, /connect-src 'none'/);
+  // Cada <script> en línea tiene su hash en la CSP: el del tema (en el <head>) y el de la app.
+  const csp = /Content-Security-Policy" content="([^"]+)"/.exec(html)[1], blocks = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
+  assert.equal(blocks.length, 2);
+  for (const b of blocks) assert.ok(csp.includes(createHash('sha256').update(b, 'utf8').digest('base64')), 'script sin hash');
   assert.match(html, /frame-src 'self'/);
 });
 
@@ -48,7 +53,7 @@ test('el comprobador de enlaces detecta redirecciones blandas a la portada', asy
 });
 
 test('sin ocre: ningún tono ocre/ámbar/mostaza en estilos ni código, y el naranja eléctrico existe', () => {
-  const src = ['src/style.css', 'src/pin.css', 'src/core.js', 'src/app.js', 'src/about.js', 'src/data.js', 'src/profile.js', 'src/state.js'].map(rd).join('\n');
+  const src = ['src/style.css', 'src/pin.css', 'src/core.js', 'src/app.js', 'src/about.js', 'src/data.js', 'src/profile.js', 'src/state.js', 'src/inspector.js', 'src/drills.js', 'src/train.js'].map(rd).join('\n');
   // «ambar» solo se admite como origen de la migración del color de avatar del perfil.
   const scan = src.replace(/o\.color === "ambar" \? "naranja"/g, '');
   for (const bad of ['#ffb020', '#7a4100', '#f0c05a', '#553800', '#664400', '#ffc163', '#8a4b00', 'rgb(240 192 90', 'rgb(122 82 0', 'tone-amber', 'av-ambar', 'ocre', 'amber', 'ambar', 'ámbar', 'mostaza', 'mustard'])
@@ -73,11 +78,11 @@ test('la chuleta enlaza y atribuye la lista de payload-box, y el README lo dice'
   assert.match(app, /Lista del profe/);
 });
 
-test('la versión es 1.3.2 en package.json, el lock y el CHANGELOG', () => {
+test('la versión es 1.4.0 en package.json, el lock y el CHANGELOG', () => {
   const pkg = JSON.parse(rd('package.json')), lock = JSON.parse(rd('package-lock.json'));
-  assert.equal(pkg.version, '1.3.2');
-  assert.equal(lock.version, '1.3.2');
-  assert.equal(lock.packages[''].version, '1.3.2');
-  assert.match(rd('CHANGELOG.md'), /^## 1\.3\.2\b/m);
+  assert.equal(pkg.version, '1.4.0');
+  assert.equal(lock.version, '1.4.0');
+  assert.equal(lock.packages[''].version, '1.4.0');
+  assert.match(rd('CHANGELOG.md'), /^## 1\.4\.0\b/m);
   assert.match(rd('CHANGELOG.md'), /^## 1\.2\.0\b/m);
 });

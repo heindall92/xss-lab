@@ -9,6 +9,8 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const ic = (n, cls = "") => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ""}</svg>`;
 const fold = s => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+/* Logo: camaleón de perfil, dibujado a mano para el lab. El ojo toma el color del fondo (--e). */
+const LOGO = `<svg class="cham" viewBox="0 0 48 48" aria-hidden="true">${CHAMELEON}</svg>`;
 const pad2 = n => String(n).padStart(2, "0");
 
 /* ---------- ajustes e idioma ---------- */

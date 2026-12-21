@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 
 const rd = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const ymd = d => d.toISOString().slice(0, 10);
-const M = new Function('ymd', 'const F = {}; ' + rd('src/data.js') + '\n' + rd('src/state.js') + '\nindexChallenges(); return { cleanState, emptyState, cleanProfile, ALL_CH, AUDITS, SESSIONS, xpOf, XP_MAX };')(ymd);
+const M = new Function('ymd', 'const document = {}, addEventListener = () => {}; ' + ['data', 'engine', 'inspector', 'drills', 'state'].map(f => rd(`src/${f}.js`)).join('\n') + '\nindexChallenges(); return { cleanState, emptyState, cleanProfile, ALL_CH, AUDITS, SESSIONS, xpOf, XP_MAX };')(ymd);
 
 test('cleanState conserva las notas de sesión y de auditoría, no solo las de reto', () => {
   const s = M.cleanState({ notes: { s05: 'fuente → sumidero', a01: 'canarios', 's01-buscar': 'ok', inventado: 'fuera' } });
@@ -56,4 +56,11 @@ test('el nombre fijo antiguo del autor no se usa como perfil por defecto', () =>
   assert.equal(M.emptyState().profile.name, '');
   assert.equal(M.cleanProfile({ name: 'Yoandy Ramírez · Huelva' }).name, '');
   assert.equal(M.cleanProfile({ name: 'Ana Ruiz' }).name, 'Ana Ruiz');
+});
+
+test('los ejercicios resueltos se validan al importar y no dan XP', () => {
+  const s = M.cleanState({ drills: { 'n1-negrita': 5, inventado: 5, 'n1-imagen': 'x', 'n1-script': -1 } });
+  assert.deepEqual(s.drills, { 'n1-negrita': 5 });
+  assert.deepEqual(M.emptyState().drills, {});
+  assert.equal(M.xpOf(s), 0);
 });

@@ -7,6 +7,7 @@ S = cleanState(store.get(DKEY));
 const SC_CATS = [
   ["session", () => tx("Sesiones", "Sessions"), "layers"],
   ["challenge", () => tx("Retos", "Challenges"), "flag"],
+  ["drill", () => tx("Entreno", "Training"), "dumbbell"],
   ["audit", () => tx("Auditoría", "Audit"), "crosshair"],
   ["context", () => tx("Contextos", "Contexts"), "braces"],
   ["res", () => tx("Recursos", "Resources"), "library"],
@@ -22,6 +23,7 @@ function scItems() {
   PAGES.forEach(p => add("p:" + p.id, "page", p.icon, p.label(), "", () => go(p.hash)));
   SESSIONS.forEach(x => add("s:" + x.id, "session", x.icon, `${sNum(x)} · ${T(x.title)}`, T(x.goal), () => go("#/s/" + x.id)));
   SESSIONS.forEach(x => (x.ch || []).forEach(c => add("c:" + c.id, "challenge", "flag", T(c.t), `${sNum(x)} · ${kindName(c.kind)} · ${ctxName(c.ctx)} · WSTG-${c.wstg}`, () => go("#/s/" + x.id + "/c/" + c.id))));
+  DRILL_ALL.forEach(x => add("d:" + x.id, "drill", x.lv.icon, T(x.t), `${tx("Nivel", "Level")} ${DRILLS.indexOf(x.lv) + 1} · ${T(x.lv.t)}`, () => go(drillHash(x))));
   AUDITS.forEach(x => { x._audit = true; add("au:" + x.id, "audit", x.icon, `${sNum(x)} · ${T(x.title)}`, T(x.goal), () => go("#/a/" + x.id));
     (x.ch || []).forEach(c => add("c:" + c.id, "audit", "flag", T(c.t), `${sNum(x)} · ${kindName(c.kind)} · WSTG-${c.wstg}`, () => go("#/a/" + x.id + "/c/" + c.id))); });
   CONTEXTS.forEach(c => add("cx:" + c.id, "context", c.icon, T(c.n), c.ex, () => go("#/contextos", { hl: c.id })));
@@ -39,6 +41,7 @@ function scItems() {
 const PAGES = [
   { id: "home", hash: "#/", icon: "layout-dashboard", label: () => tx("Resumen", "Overview") },
   { id: "sessions", hash: "#/sesiones", icon: "layers", label: () => tx("Sesiones", "Sessions") },
+  { id: "train", hash: "#/entreno", icon: "dumbbell", label: () => tx("Entreno", "Training") },
   { id: "audits", hash: "#/auditoria", icon: "crosshair", label: () => tx("Auditoría", "Audit") },
   { id: "contexts", hash: "#/contextos", icon: "braces", label: () => tx("Chuleta", "Cheat sheet") },
   { id: "res", hash: "#/recursos", icon: "library", label: () => tx("Recursos", "Resources") },
@@ -58,7 +61,9 @@ function route() {
     if (c === "c" && d && chById(d)) return { name: "challenge", sid: b, cid: d, audit: true };
     return { name: "audit", id: b };
   }
-  return { name: { sesiones: "sessions", auditoria: "audits", contextos: "contexts", recursos: "res", wstg: "wstg", ajustes: "settings", acerca: "about", perfil: "profile" }[a] || "home" };
+  if (a === "entreno" && DRILL_BY.has(b)) return { name: "drill", id: b };
+  if (a === "entreno" && DRILLS.some(n => n.id === b)) { const l = DRILLS.find(n => n.id === b).ex; return { name: "drill", id: (nextDrill(l) || l[0]).id }; }
+  return { name: { sesiones: "sessions", entreno: "train", auditoria: "audits", contextos: "contexts", recursos: "res", wstg: "wstg", ajustes: "settings", acerca: "about", perfil: "profile" }[a] || "home" };
 }
 let NAV_OPTS = {}, firstRender = true;
 function go(hash, opts = {}) { NAV_OPTS = opts; const cur = location.hash || "#/"; if (cur === hash) render(); else location.hash = hash; }
@@ -100,6 +105,10 @@ function auditCard(x) {
   </a>`;
 }
 
+function homeDrill() {
+  const d = drillTotal(), n = DRILL_ALL.length, x = nextDrill();
+  return `<a class="next next-2" href="${x ? drillHash(x) : "#/entreno"}"><span class="ico">${ic("dumbbell")}</span><span class="grow"><small>${tx("Entreno", "Training")} · <span class="num">${d}/${n}</span></small><b>${x ? esc(T(x.t)) : tx("Todos los ejercicios resueltos", "Every exercise solved")}</b></span>${ic("arrow-right")}</a>`;
+}
 function viewHome() {
   const t = totals(), nx = nextSession(), C = 2 * Math.PI * 62, cov = wstgCov(), pct = Math.round(t.pct * 100);
   const hello = t.d === 0 ? tx("Empieza por la sesión 1: qué es XSS y tu primer payload en el cuerpo HTML.", "Start with session 1: what XSS is and your first payload in the HTML body.")
@@ -132,6 +141,7 @@ function viewHome() {
         </div>
         ${nx ? `<a class="next" href="#/s/${nx.id}"><span class="ico">${ic(nx.icon)}</span><span class="grow"><small>${sStat(nx).st === "doing" ? tx("Sigue con", "Continue with") : tx("Siguiente sesión", "Next session")} · ${sNum(nx)} · ${nx.mins} min</small><b>${esc(T(nx.title))}</b></span>${ic("arrow-right")}</a>`
           : `<p class="next"><span class="ico">${ic("trophy")}</span><b>${tx("Sesiones completas", "Sessions complete")}</b></p>`}
+        ${homeDrill()}
       </section>
       <section aria-labelledby="h-cyc"><div class="h2row">${ic("layers")}<h2 id="h-cyc">${tx("Las sesiones", "The sessions")}</h2><span class="grow"></span><a class="btn btn-ghost btn-sm" href="#/sesiones">${tx("Ver todas", "View all")}${ic("chevron-right", "sm")}</a></div>
         <div class="cycle">${SESSIONS.map(sessCard).join("")}</div></section>
@@ -166,6 +176,11 @@ function chRow(x, c, audit) {
   return `<a class="chrow ${st}" href="${href}"><span class="ch-ic">${ic(f.u && f.r ? "circle-check" : "flag")}</span><span class="ch-t"><b>${esc(T(c.t))}</b><span class="muted small">${kindName(c.kind)} · ${ctxName(c.ctx)} · WSTG-${c.wstg} · ${tx("nivel", "level")} ${c.lvl}</span></span><span class="flags-mini" role="img" aria-label="${tx("Flag de usuario", "User flag")}: ${f.u ? tx("capturada", "captured") : tx("pendiente", "pending")} · Root: ${f.r ? tx("capturada", "captured") : tx("pendiente", "pending")}"><span class="${f.u ? "on" : ""}" aria-hidden="true">U</span><span class="${f.r ? "on root" : "root"}" aria-hidden="true">R</span></span></a>`;
 }
 
+/* Niveles de entreno que preparan los retos de una sesión. */
+function warmHtml(x) {
+  const l = DRILLS.filter(n => DRILL_SESS[n.id] === x.id); if (!l.length) return "";
+  return `<section class="card" aria-labelledby="h-wm"><div class="h2row">${ic("dumbbell")}<h2 id="h-wm">${tx("Calienta antes", "Warm up first")}</h2></div><div class="chlist">${l.map(n => { const s = lvStat(n), full = s.d === s.n; return `<a class="chrow ${s.st}" href="#/entreno/${n.id}"><span class="ch-ic">${ic(full ? "circle-check" : n.icon)}</span><span class="ch-t"><b>${esc(T(n.t))}</b><span class="muted small">${esc(T(n.g))}</span></span><span class="num small">${s.d}/${s.n}</span></a>`; }).join("")}</div></section>`;
+}
 function viewSession(id) {
   const x = SESSIONS.find(s => s.id === id); if (!x) return viewSessions();
   const s = sStat(x), i = SESSIONS.indexOf(x), prev = SESSIONS[i - 1], next = SESSIONS[i + 1];
@@ -182,6 +197,7 @@ function viewSession(id) {
       ${(x.res || []).length ? `<section class="card" aria-labelledby="h-rs"><div class="h2row">${ic("library")}<h2 id="h-rs">${tx("Recursos de la sesión", "Session resources")}</h2></div>${x.res.map(k => RES[k] ? resRow(RES[k]) : "").join("")}</section>` : ""}
     </div>
     <div class="stack">
+      ${warmHtml(x)}
       <section class="card" aria-labelledby="h-nt"><div class="h2row">${ic("notebook-pen")}<h2 id="h-nt">${tx("Notas", "Notes")}</h2><span class="grow"></span><span class="small faint" data-note-st></span></div>
         <div class="notes"><textarea data-note="${x.id}" rows="8" aria-label="${tx("Notas de la sesión", "Session notes")}" placeholder="${tx("Apuntes de esta sesión…", "Notes for this session…")}">${esc(S.notes[x.id] || "")}</textarea></div>
       </section>
@@ -264,6 +280,7 @@ function fieldHint(c) {
     csp: tx("Se aplica como <meta http-equiv=\"Content-Security-Policy\">.", "Applied as <meta http-equiv=\"Content-Security-Policy\">."),
   }[w] || "";
 }
+const hasCoach = c => c.kind !== "defense" && c.ctx !== "audit";   // caja negra y defensas: sin asistente
 function viewChallenge(sid, cid) {
   const audit = AUDITS.some(a => a.id === sid);
   const x = audit ? AUDITS.find(a => a.id === sid) : SESSIONS.find(s => s.id === sid);
@@ -282,8 +299,9 @@ function viewChallenge(sid, cid) {
       <div class="field"><label for="payload">${esc(T(c.field.label))}</label>
         <textarea id="payload" class="input payload mono" rows="${isCode ? 5 : 2}" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="${esc(c.field.ph || "")}" data-cid="${c.id}" aria-describedby="pl-help">${esc(draft)}</textarea>
         <p class="muted small" id="pl-help">${esc(fieldHint(c))} <kbd>${isMac ? "⌘" : "Ctrl"}</kbd>+<kbd>Enter</kbd> ${tx("para lanzar.", "to fire.")}</p></div>
+      ${hasCoach(c) ? coachHtml(coachOn() ? coachFor(c, draft, k) : null) : ""}
       <div class="row-actions">
-        <button type="button" class="btn" data-act="run-ch" data-cid="${c.id}">${ic("play", "sm")}${c.kind === "defense" ? tx("Probar defensa", "Test defence") : tx("Lanzar", "Fire")}</button>
+        <button type="button" class="btn primary" data-act="run-ch" data-cid="${c.id}">${ic("play", "sm")}${c.kind === "defense" ? tx("Probar defensa", "Test defence") : tx("Lanzar", "Fire")}</button>
         <button type="button" class="btn btn-ghost" data-act="hint" data-cid="${c.id}" ${hs >= hints.length ? "disabled" : ""}>${ic("lightbulb", "sm")}${tx("Pista", "Hint")} <span class="num">${hs}/${hints.length}</span></button>
         <button type="button" class="btn btn-ghost" data-act="show-ref" data-cid="${c.id}">${ic("eye", "sm")}${tx("Ver solución", "Show solution")}</button>
       </div>
@@ -298,7 +316,7 @@ function viewChallenge(sid, cid) {
     <aside class="stack lab-side">
       <section class="card" aria-labelledby="h-fl"><div class="h2row">${ic("flag")}<h2 id="h-fl">Flags</h2><span class="grow"></span><span class="num faint small">+${chPts(c).u} / +${chPts(c).r} XP</span></div>
         ${flagBadge(c.id, "u")}${flagBadge(c.id, "r")}
-        ${nextC && isSolved(c.id) ? `<a class="btn btn-sm" data-sty="margin-top:10px" href="${audit ? "#/a/" : "#/s/"}${x.id}/c/${nextC.id}">${tx("Siguiente reto", "Next challenge")}${ic("arrow-right", "sm")}</a>` : ""}
+        ${nextC && isSolved(c.id) ? `<a class="btn primary btn-sm" data-sty="margin-top:10px" href="${audit ? "#/a/" : "#/s/"}${x.id}/c/${nextC.id}">${tx("Siguiente reto", "Next challenge")}${ic("arrow-right", "sm")}</a>` : ""}
       </section>
       <section class="card" aria-labelledby="h-code"><div class="h2row">${ic("code")}<h2 id="h-code">${c.ctx === "audit" ? tx("Petición de partida", "Starting request") : c.kind === "defense" ? tx("Qué tienes que proteger", "What you must protect") : tx("Código vulnerable", "Vulnerable code")}</h2><span class="grow"></span><span class="pill ${k === "r" ? "warn" : ""}">${k === "u" ? tx("usuario", "user") : "root"}</span></div>
         <pre class="code mono">${esc(c.code[k])}</pre>
@@ -389,7 +407,7 @@ async function runChallenge(cid) {
     const fresh = awardFlag(cid, k), pts = chPts(c)[k];
     toast(fresh ? (k === "u" ? tx(`Flag de usuario · +${pts} XP`, `User flag · +${pts} XP`) : tx(`Flag de root · +${pts} XP`, `Root flag · +${pts} XP`)) : tx("Ya tenías esa flag", "You already had that flag"), k === "u" ? "flag" : "trophy");
     if (fresh) { if (k === "u" && !hasFlag(cid, "r")) UI.variant[cid] = "r"; rerenderChallenge(); }
-  } else toast(c.kind === "defense" ? tx("Aún no: algo se ejecutó o el texto no sale exacto", "Not yet: something ran or the text is not exact") : tx("Aún no: revisa el contexto y las pistas", "Not yet: check the context and the hints"), "triangle-alert");
+  } else { const r = hasCoach(c) && coachOn() ? coachFor(c, P, k) : null; toast(r ? (r.ready ? tx("Tenía buena pinta, pero no se ha ejecutado: mira la consola", "It looked right but did not run: check the console") : T(r.sum)) : c.kind === "defense" ? tx("Aún no: algo se ejecutó o el texto no sale exacto", "Not yet: something ran or the text is not exact") : tx("Aún no: revisa el contexto y las pistas", "Not yet: check the context and the hints"), "triangle-alert"); }
 }
 /* Tras ganar una flag se actualiza todo menos la caja y la consola: mover un iframe lo recargaría. */
 function rerenderChallenge() {
@@ -397,6 +415,7 @@ function rerenderChallenge() {
   const tmp = document.createElement("div"); tmp.innerHTML = viewChallenge(r.sid, r.cid); applySty(tmp);
   for (const sel of [".lab-side", ".lab-main .seg", ".lab-main .goal", ".lab-main .row-actions"]) { const a = $(sel), b = $(sel, tmp); if (a && b) a.replaceWith(b); }
   const ta = $("#payload"), t2 = $("#payload", tmp); if (ta && t2) { ta.placeholder = t2.placeholder; }
+  coachPaint();
   refreshShell();
 }
 
@@ -520,7 +539,7 @@ function viewContexts() {
     <pre class="code mono">${esc(c.ex)}</pre>
     <p><b>${tx("Lo rompe", "Breaks it")}:</b> ${esc(T(c.br))}</p>
     <p><b>${tx("Defensa", "Defence")}:</b> ${esc(T(c.fx))}</p></section>`).join("")}</div>
-  <p class="small muted cs-foot">${tx("Más lectura:", "More reading:")} <a href="${RES.owprev.u}" target="_blank" rel="noopener noreferrer">OWASP XSS Prevention Cheat Sheet${NEWTAB()}</a></p>
+  <p class="small muted cs-foot">${tx("Más lectura:", "More reading:")} <a href="${RES.owprev.u}" target="_blank" rel="noopener noreferrer">OWASP XSS Prevention Cheat Sheet${NEWTAB()}</a> · <a href="#/recursos">${tx("todos los recursos", "all resources")}</a></p>
   </div>
   <div id="cs-profe" class="cs-panel" ${CS.tab === "profe" ? "" : "hidden"}>
   <aside class="callout info cs-source" aria-label="${tx("Fuente y licencia", "Source and licence")}">${ic("info")}<div><p><b>${tx("Lista del profe:", "Instructor list:")}</b> <a href="${RES.pbox.u}" target="_blank" rel="noopener noreferrer">payload-box/xss-payload-list${NEWTAB()}</a> (<a href="${RES.pbox.u}/blob/main/Payloads/All-In-One.txt" target="_blank" rel="noopener noreferrer">All-In-One.txt${NEWTAB()}</a>), ${tx("autor", "author")} payload-box. ${tx(`${PBOX.length} líneas, tal cual en la fuente.`, `${PBOX.length} lines, as in the source.`)}</p>
@@ -539,12 +558,14 @@ function openHelp() {
   const K = isMac ? "⌘" : "Ctrl", row = (keys, t) => `<li><span class="grow">${t}</span><span>${keys.map(k => `<kbd>${k}</kbd>`).join(" ")}</span></li>`;
   openModal(`${mhead(tx("Ayuda", "Help"), "circle-help")}
     <h3 class="small">${tx("Cómo funciona", "How it works")}</h3>
-    <ol class="steps"><li>${tx("Elige una sesión y un reto. Lee el código vulnerable de la variante (usuario o root).", "Pick a session and a challenge. Read the vulnerable code of the variant (user or root).")}</li>
+    <ol class="steps"><li>${tx("¿Empiezas de cero? Haz primero el entreno: ejercicios de un minuto para coger soltura.", "Starting from scratch? Do the training first: one-minute exercises to build the habit.")}</li>
+    <li>${tx("Elige una sesión y un reto. Lee el código vulnerable de la variante (usuario o root).", "Pick a session and a challenge. Read the vulnerable code of the variant (user or root).")}</li>
     <li>${tx("Escribe tu entrada y pulsa Lanzar. La página simulada se carga en una caja de arena aislada y sin red.", "Type your input and press Fire. The simulated page loads in an isolated sandbox with no network.")}</li>
+    <li>${tx("El asistente lee la página sin ejecutarla: te dice en qué contexto caes, qué falta y qué estorba. Se apaga en Ajustes.", "The assistant reads the page without running it: it tells you which context you are in, what is missing and what is in the way. Turn it off in Settings.")}</li>
     <li>${tx("Si consigues que ejecute alert(), print() o solved(), capturas la flag. En los retos de defensa ganas cuando nada se ejecuta.", "If you make it run alert(), print() or solved(), you capture the flag. In defence challenges you win when nothing runs.")}</li>
     <li>${tx("Al resolverlo verás por qué funciona, la defensa y la prueba WSTG.", "Once solved you see why it works, the defence and the WSTG test.")}</li></ol>
     <h3 class="small">${tx("Atajos de teclado", "Keyboard shortcuts")}</h3>
-    <ul class="keys">${row([K, "K"], tx("Buscar", "Search"))}${row([K, "Enter"], tx("Lanzar el payload", "Fire the payload"))}${row(["Shift", "T"], tx("Cambiar tema", "Toggle theme"))}${row(["?"], tx("Esta ayuda", "This help"))}${row(["Esc"], tx("Cerrar", "Close"))}</ul>
+    <ul class="keys">${row([K, "K"], tx("Buscar", "Search"))}${row([K, "Enter"], tx("Lanzar el payload", "Fire the payload"))}${row(["Enter"], tx("Lanzar en el entreno", "Fire in training"))}${row(["Shift", "T"], tx("Cambiar tema", "Toggle theme"))}${row(["?"], tx("Esta ayuda", "This help"))}${row(["Esc"], tx("Cerrar", "Close"))}</ul>
     <h3 class="small">${tx("Privacidad", "Privacy")}</h3>
     <p class="muted small">${tx("Sin servidor, sin analítica y sin cookies. Tu progreso vive solo en este navegador (Ajustes → exportar o importar). Los retos no simulan cookies, contraseñas ni envíos de datos.", "No server, no analytics and no cookies. Your progress lives only in this browser (Settings → export or import). Challenges do not simulate cookies, passwords or data being sent.")}</p>
     <div class="mfoot"><a class="btn btn-ghost" href="#/acerca" data-close>${tx("Acerca de", "About")}</a><button class="btn" data-close autofocus>${tx("Entendido", "Got it")}</button></div>`, { label: tx("Ayuda", "Help") });
@@ -572,6 +593,7 @@ function viewSettings() {
     ${row(tx("Perfil", "Profile"), S.profile.name ? esc(S.profile.name) : tx("En blanco. Pon aquí tu nombre, tu tipo de perfil y tu rol.", "Blank. Set your name, profile type and role here."), `<a class="btn" href="#/perfil">${ic("user-round", "sm")}${tx("Abrir perfil", "Open profile")}</a>`)}
     ${row(tx("Tema", "Theme"), tx("Claro u oscuro. El interruptor de la barra usa gota, lluvia o fundido.", "Light or dark. The top-bar switch uses drop, rain or fade."), `<div class="seg">${[["dark", tx("Oscuro", "Dark")], ["light", tx("Claro", "Light")]].map(([v, l]) => `<button type="button" data-act="set-theme" data-set-theme="${v}" aria-pressed="${settings.theme === v}">${l}</button>`).join("")}</div>`)}
     ${row(tx("Efecto al cambiar el tema", "Theme-change effect"), "", `<div class="seg">${[["drop", tx("Gota", "Drop")], ["rain", tx("Lluvia", "Rain")], ["fade", tx("Fundido", "Fade")]].map(([v, l]) => `<button type="button" data-act="set-fx" data-v="${v}" aria-pressed="${fxKind() === v}">${l}</button>`).join("")}</div>`)}
+    ${row(tx("Asistente al escribir", "Typing assistant"), tx("Te dice en vivo qué falta y qué estorba en tu payload, en los retos y en el entreno.", "Tells you live what is missing and what is in the way of your payload, in challenges and training."), `<div class="seg">${[[true, tx("Activado", "On")], [false, tx("Apagado", "Off")]].map(([v, l]) => `<button type="button" data-act="set-coach" data-v="${v}" aria-pressed="${coachOn() === v}">${l}</button>`).join("")}</div>`)}
     ${row(tx("Idioma", "Language"), "", `<div class="lang" role="group"><button type="button" data-act="lang" data-v="es" aria-pressed="${LANG === "es"}">ES</button><button type="button" data-act="lang" data-v="en" aria-pressed="${LANG === "en"}">EN</button></div>`)}
     ${row(tx("Color de acento", "Accent colour"), tx("Siete acentos; azul eléctrico por defecto.", "Seven accents; electric blue by default."), `<div class="accents">${ACCENTS.map(([k, es, en]) => `<button type="button" class="swatch" data-act="accent" data-v="${k}" data-sty="--sw:var(--accent)" title="${LANG === "es" ? es : en}" aria-label="${LANG === "es" ? es : en}" aria-pressed="${settings.accent === k}"></button>`).join("")}</div>`)}
   </div>
@@ -588,8 +610,8 @@ function viewSettings() {
 /* about.js provides viewAbout — patch XSS strings via overrides after load if needed */
 
 function navHtml() {
-  const r = route(), here = p => (r.name === p || (p === "sessions" && r.name === "session") || (p === "sessions" && r.name === "challenge" && !r.audit) || (p === "audits" && (r.name === "audit" || r.audit)) ? 'aria-current="page"' : "");
-  return `${PAGES.slice(0, 6).map(p => `<a href="${p.hash}" ${here(p.id)}>${ic(p.icon)}<span class="nl">${p.label()}</span></a>`).join("")}
+  const r = route(), here = p => (r.name === p || (p === "sessions" && r.name === "session") || (p === "sessions" && r.name === "challenge" && !r.audit) || (p === "audits" && (r.name === "audit" || r.audit)) || (p === "train" && r.name === "drill") ? 'aria-current="page"' : "");
+  return `${PAGES.slice(0, 7).map(p => `<a href="${p.hash}" ${here(p.id)}>${ic(p.icon)}<span class="nl">${p.label()}</span></a>`).join("")}
     <p class="nav-h">${tx("Sesiones", "Sessions")}</p>
     ${SESSIONS.map(x => { const s = sStat(x); return `<a href="#/s/${x.id}" class="${s.st === "done" ? "done" : ""}" ${r.name === "session" && r.id === x.id || (r.name === "challenge" && r.sid === x.id) ? 'aria-current="page"' : ""}><span class="sn" aria-hidden="true">${s.st === "done" ? ic("check", "xs") : pad2(SESSIONS.indexOf(x) + 1)}</span><span class="nl">${esc(T(x.title))}</span><span class="cnt num ${s.st === "done" ? "full" : ""}"><span aria-hidden="true">${s.d}/${s.n}</span></span></a>`; }).join("")}
     <p class="nav-h">${tx("Auditoría", "Audit")}</p>
@@ -602,6 +624,7 @@ function crumbs() {
   if (r.name === "home") return `<b aria-current="page">${tx("Resumen", "Overview")}</b>`;
   if (r.name === "session") { const x = SESSIONS.find(s => s.id === r.id); return `${home}${sep}<a href="#/sesiones">${tx("Sesiones", "Sessions")}</a>${sep}<b aria-current="page">${sNum(x)} · ${esc(T(x.title))}</b>`; }
   if (r.name === "audit") { const x = AUDITS.find(s => s.id === r.id); x._audit = true; return `${home}${sep}<a href="#/auditoria">${tx("Auditoría", "Audit")}</a>${sep}<b aria-current="page">${sNum(x)}</b>`; }
+  if (r.name === "drill") { const x = DRILL_BY.get(r.id); return `${home}${sep}<a href="#/entreno">${tx("Entreno", "Training")}</a>${sep}<b aria-current="page">N${DRILLS.indexOf(x.lv) + 1} · ${esc(T(x.t))}</b>`; }
   if (r.name === "challenge") {
     const audit = !!r.audit || AUDITS.some(a => a.id === r.sid);
     const x = audit ? AUDITS.find(a => a.id === r.sid) : SESSIONS.find(s => s.id === r.sid); if (audit) x._audit = true;
@@ -616,7 +639,7 @@ function shellHtml() {
   return `<a class="skip" href="#main" data-act="skip">${tx("Saltar al contenido", "Skip to content")}</a>
   <div class="app">
     <aside class="side" aria-label="${tx("Navegación", "Navigation")}"><div class="side-in">
-      <a class="brand" href="#/"><span class="logo">${ic("bug")}</span><span><b>XSS Lab</b><small>${tx("Estudio · eWPT", "Study · eWPT")}</small></span></a>
+      <a class="brand" href="#/"><span class="logo">${LOGO}</span><span><b>XSS Lab</b><small>${tx("Estudio · eWPT", "Study · eWPT")}</small></span></a>
       <nav class="nav" id="nav" aria-label="${tx("Secciones", "Sections")}"></nav>
       <div class="side-foot">
         ${acctHtml()}
@@ -624,7 +647,7 @@ function shellHtml() {
     </div></aside>
     <div class="col">
       <header class="top"><div class="top-in">
-        <a class="mtop" href="#/"><span class="logo">${ic("bug", "sm")}</span><span class="mt">XSS Lab</span></a>
+        <a class="mtop" href="#/"><span class="logo">${LOGO}</span><span class="mt">XSS Lab</span></a>
         <nav class="crumbs" id="crumbs" aria-label="${tx("Ruta", "Breadcrumb")}"></nav>
         <span class="saved" id="saved" role="status"></span>
         <div class="tacts">
@@ -646,7 +669,7 @@ function refreshShell() {
   const r = route();
   $("#nav").innerHTML = navHtml(); $("#crumbs").innerHTML = crumbs();
   const ab = $("[data-about-btn]"); if (r.name === "about") ab.setAttribute("aria-current", "page"); else ab.removeAttribute("aria-current");
-  $("#tabbar").innerHTML = PAGES.filter(p => p.tab !== false).slice(0, 5).map(p => `<a href="${p.hash}" ${r.name === p.id || (p.id === "sessions" && (r.name === "session" || (r.name === "challenge" && !r.audit))) || (p.id === "audits" && (r.name === "audit" || r.audit)) ? 'aria-current="page"' : ""}>${ic(p.icon)}<span>${p.label()}</span></a>`).join("");
+  $("#tabbar").innerHTML = PAGES.filter(p => p.tab !== false).slice(0, 5).map(p => `<a href="${p.hash}" ${r.name === p.id || (p.id === "sessions" && (r.name === "session" || (r.name === "challenge" && !r.audit))) || (p.id === "audits" && (r.name === "audit" || r.audit)) || (p.id === "train" && r.name === "drill") ? 'aria-current="page"' : ""}>${ic(p.icon)}<span>${p.label()}</span></a>`).join("");
   refreshAcct();
   setSave();
 }
@@ -658,6 +681,8 @@ function render({ keepScroll = false } = {}) {
   else if (r.name === "audit") html = viewAudit(r.id);
   else if (r.name === "sessions") html = viewSessions();
   else if (r.name === "audits") html = viewAudits();
+  else if (r.name === "train") html = viewTrain();
+  else if (r.name === "drill") html = viewDrill(r.id);
   else if (r.name === "contexts") html = viewContexts();
   else if (r.name === "res") html = viewRes();
   else if (r.name === "wstg") html = viewWstg();
@@ -713,6 +738,11 @@ document.addEventListener("click", e => {
   else if (a === "cs-tab") { CS.tab = b.dataset.v; ltSelect(b); csShowTab(); }
   else if (a === "pb-copy") pbCopy(b.dataset.id);
   else if (a === "pb-reset") { PB.q = ""; const q = $("#pb-q"); if (q) q.value = ""; const v = $("#pb-view"); if (v) v.scrollTop = 0; pbPaint(); }
+  else if (a === "run-drill") runDrill();
+  else if (a === "drill-hint") drillAid("hint");
+  else if (a === "drill-sol") drillAid("sol");
+  else if (a === "coach-toggle") coachToggle();
+  else if (a === "set-coach") { settings.coach = b.dataset.v === "true"; saveSettings(); $$('[data-act="set-coach"]').forEach(x => x.setAttribute("aria-pressed", String(x === b))); }
   else if (a === "run-ch") runChallenge(b.dataset.cid);
   else if (a === "hint") {
     const n = revealHint(b.dataset.cid); toast(tx(`Pista ${n}`, `Hint ${n}`), "lightbulb"); render({ keepScroll: true });

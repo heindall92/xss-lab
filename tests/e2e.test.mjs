@@ -21,27 +21,33 @@ async function fire(page, payload) {
   return { solved: /Resuelto|Solved/.test(st), log, before };
 }
 
+// Cuatro navegadores en paralelo, cada uno con su parte de los retos y su propio almacenamiento: mismas comprobaciones, un cuarto del tiempo.
 test('cada reto se resuelve con su referencia y no con una entrada inocente', async () => {
-  const { ctx, page, requests, appErrors } = await open(browser, base);
-  const list = await page.evaluate(() => [...SESSIONS.map(s => s.ch.map(c => ({ sid: s.id, cid: c.id, a: false, ref: c.ref }))), ...AUDITS.map(s => s.ch.map(c => ({ sid: s.id, cid: c.id, a: true, ref: c.ref })))].flat());
-  const results = [];
-  for (const c of list) {
-    await go(page, `${c.a ? '#/a/' : '#/s/'}${c.sid}/c/${c.cid}`);
-    for (const k of ['u', 'r']) {
-      await page.click(`[data-act="variant"][data-v="${k}"]`);
-      const benign = await fire(page, 'hola-canario-123');
-      assert.equal(benign.solved, false, `${c.cid}/${k}: una entrada inocente no debería resolverlo`);
-      const r = await fire(page, c.ref[k]);
-      results.push(`${r.solved ? 'OK ' : 'FAIL'} ${c.cid}/${k}  ${r.log.split('\n').slice(0, 2).join(' | ')}`);
-      assert.ok(r.solved, `${c.cid}/${k} no se resuelve con su referencia: ${c.ref[k]}\n${r.log}`);
+  const results = [], PARTS = 4;
+  const part = async n => {
+    const { ctx, page, requests, appErrors } = await open(browser, base);
+    const list = (await page.evaluate(() => [...SESSIONS.map(s => s.ch.map(c => ({ sid: s.id, cid: c.id, a: false, ref: c.ref }))), ...AUDITS.map(s => s.ch.map(c => ({ sid: s.id, cid: c.id, a: true, ref: c.ref })))].flat())).filter((_, i) => i % PARTS === n);
+    for (const c of list) {
+      await go(page, `${c.a ? '#/a/' : '#/s/'}${c.sid}/c/${c.cid}`);
+      for (const k of ['u', 'r']) {
+        await page.click(`[data-act="variant"][data-v="${k}"]`);
+        const benign = await fire(page, 'hola-canario-123');
+        assert.equal(benign.solved, false, `${c.cid}/${k}: una entrada inocente no debería resolverlo`);
+        const r = await fire(page, c.ref[k]);
+        results.push(`${r.solved ? 'OK ' : 'FAIL'} ${c.cid}/${k}  ${r.log.split('\n').slice(0, 2).join(' | ')}`);
+        assert.ok(r.solved, `${c.cid}/${k} no se resuelve con su referencia: ${c.ref[k]}\n${r.log}`);
+      }
     }
-  }
-  const flags = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('xsslab:v1')); return Object.values(s.flags).reduce((a, f) => a + (f.u ? 1 : 0) + (f.r ? 1 : 0), 0); });
-  assert.equal(flags, list.length * 2, 'todas las flags capturadas');
-  console.log(results.join('\n'));
-  assert.deepEqual(requests, [], 'ninguna petición fuera del origen');
-  assert.deepEqual(await appErrors(), [], 'sin errores en la consola de la app');
-  await ctx.close();
+    const flags = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('xsslab:v1')); return Object.values(s.flags).reduce((a, f) => a + (f.u ? 1 : 0) + (f.r ? 1 : 0), 0); });
+    assert.equal(flags, list.length * 2, 'todas las flags capturadas');
+    assert.deepEqual(requests, [], 'ninguna petición fuera del origen');
+    assert.deepEqual(await appErrors(), [], 'sin errores en la consola de la app');
+    await ctx.close();
+    return flags;
+  };
+  const got = await Promise.all(Array.from({ length: PARTS }, (_, n) => part(n)));
+  assert.equal(got.reduce((a, b) => a + b, 0), 76);
+  console.log(results.sort().join('\n'));
 });
 
 test('todas las vistas cargan sin errores, en ES y EN', async () => {
