@@ -633,8 +633,8 @@ button.tpill:active { transform: scale(.96); }
 .pf-name { margin: 0; font-size: 1.35rem; font-weight: 700; letter-spacing: -.02em; overflow-wrap: anywhere; }
 .pf-who p { margin: 0; }
 .pf-rank { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); font-size: .75rem; font-weight: 650; }
-.pf-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 10px; margin: 18px 0 0; }
-@media (max-width: 560px) { .pf-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.pf-stats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin: 18px 0 0; }
+.pf-stats div { grid-column: span 2; } .pf-stats div:nth-child(-n+2) { grid-column: span 3; }
 .pf-stats div { padding: 12px; border-radius: 14px; background: var(--surface-2); min-width: 0; }
 .pf-stats dt { font-size: .72rem; color: var(--ink-3); }
 .pf-stats dd { margin: 4px 0 0; font-size: 1.15rem; font-weight: 700; }

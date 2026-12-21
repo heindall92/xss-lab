@@ -317,7 +317,7 @@ function removedBits(P, M) {
 function snippet(r) {
   const { h, a, b } = r; let x = Math.max(0, a - 64), y = Math.min(h.length, b + 48);
   const nl = h.lastIndexOf("\n", a - 1); if (nl >= x) x = nl + 1;
-  const lt = h.lastIndexOf("<", a - 1); if (lt >= x && r.ctx.where !== "script") x = lt;
+  const lt = h.lastIndexOf(r.ctx.where === "script" ? "<script" : "<", a - 1); if (lt >= x) x = lt;
   const e = h.indexOf("\n", b); if (e >= 0 && e < y) y = e;
   const g = h.indexOf(">", b); if (g >= 0 && g + 1 < y) y = g + 1;
   return { cutL: x > 0 && h[x] !== "<", pre: h.slice(x, a), mid: h.slice(a, b), post: h.slice(b, y), cutR: y < h.length && h[y - 1] !== ">" };

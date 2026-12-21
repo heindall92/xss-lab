@@ -4,6 +4,10 @@ XSS Lab es obra de Yoandy Ramírez Delgado y no tiene licencia abierta: ver [`LI
 
 ## Incluidos en la aplicación
 
+### Simple Icons (logotipos del README)
+
+- https://simpleicons.org, CC0 1.0. Solo en `docs/assets/stack/` (JavaScript, HTML, CSS, Node.js, Git, GitHub Actions, Lucide). Las marcas pertenecen a sus titulares. El resto de fichas de esa carpeta son iconos de Lucide.
+
 ### Lucide (iconos)
 
 - Versión 1.87.0, https://lucide.dev. Sus trazos SVG van copiados en `vendor/lucide/` y en línea en `dist/index.html`, sin modificarlos.

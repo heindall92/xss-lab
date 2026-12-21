@@ -86,11 +86,21 @@ Copia el patrón de Megalodon para que todas las tools del ecosistema se usen ig
 - **Móvil**: el avatar ocupa en la barra superior el sitio de «Acerca de» (≤ 480 px), y por debajo de 360 px los botones bajan a 32 px, por encima del mínimo de 24 px de WCAG 2.2. El perfil enlaza a Ajustes y Acerca de, que así siguen a un toque.
 - **Seguridad**: el nombre lo escribe la persona y se pinta siempre con `esc()`. Un test mete `<img onerror>` como nombre y comprueba que no se crea ningún elemento ni se ejecuta nada.
 
-## 8. Cómo verificarlo
+## 8. Entreno y asistente (v1.4)
+
+- **Un gesto por ejercicio.** El reto completo pide a la vez leer el filtro, salir del contexto y ejecutar. El entreno separa esos pasos y los repite (Nielsen #6, reconocer antes que recordar).
+- **El código va encima del campo**, con el punto donde cae la entrada resaltado: se lee, se entiende y se escribe, en ese orden.
+- **El asistente no se anima.** Cambia con cada tecla, y la regla es no animar lo que se repite decenas de veces. Las cinco filas están siempre y con altura fija, para que el botón «Lanzar» no se mueva mientras escribes. Un test mide que el panel no salta.
+- **El color no va solo**: cada fila lleva además una palabra (Bien, Falta, Estorba, Ojo, Luego). Al lector de pantalla le llega solo el resumen, y cuando paras de escribir.
+- **La solución se enseña, no se pega.** Escribirla es parte del ejercicio, así que no hay botón de copiar.
+- **Flujo de teclado**: Enter lanza, el foco pasa a «Siguiente» y otro Enter avanza. En los ejercicios de defensa, que son de varias líneas, se lanza con Ctrl/⌘ + Enter.
+- **Un botón principal por pantalla**: «Lanzar» lleva el acento; Pista y Ver solución quedan en segundo plano.
+
+## 9. Cómo verificarlo
 
 ```bash
 npm run build && npm test          # contenido, estado y garantías de seguridad
-npm run test:e2e                   # 76 flags + vistas + interfaz (Playwright)
+npm run test:e2e                   # 76 flags + 70 ejercicios + interfaz (Playwright)
 npm run capturas                   # regenera docs/img/readme
 npm run links                      # enlaces y redirecciones blandas (necesita red)
 ```
