@@ -1,5 +1,24 @@
 # Cambios
 
+## 1.4.0 · 2026-12-21
+
+### Añadido
+- **Entreno** (`#/entreno`): 70 ejercicios de un minuto en 9 niveles, del primer `<b>` a escribir la defensa. Cada uno practica un solo gesto, tiene pista, solución y el porqué, y se juega entero con el teclado. Los niveles se enlazan desde las sesiones que preparan. No dan XP: los rangos siguen dependiendo de los retos.
+- **Asistente en vivo** en los retos de ataque y en el entreno: enseña la línea de la página con tu entrada dentro y dice, en cinco pasos, en qué contexto cae, qué le hace el filtro, si has salido, si algo ejecuta y si la prueba está bien escrita. Lee el texto sin ejecutarlo. Se apaga en el propio panel o en Ajustes. No aparece en auditorías (caja negra) ni en defensas.
+- Al fallar un reto, el aviso dice qué falta en lugar de un mensaje genérico.
+- Logo y favicon con el camaleón del lab, en SVG.
+- Ejercicios resueltos en el perfil, en el resumen y en la copia de seguridad.
+
+### Corregido
+- La pestaña «Página» enseñaba también el aviso de «Respuesta HTML»: `hidden` perdía contra `display: grid`.
+- «Lanzar» tenía el mismo gris que los botones secundarios; ahora es el botón principal.
+- En oscuro, el campo del payload se confundía con su tarjeta.
+- Quien usa el tema claro veía un destello oscuro al abrir: el tema se aplica ahora en el `<head>`, con su propio hash en la CSP.
+
+### Cambiado
+- En móvil, «Entreno» ocupa el quinto sitio de la barra inferior; «Recursos» se abre desde la Chuleta y el buscador.
+- Las pruebas de navegador corren en paralelo de dos en dos.
+
 ## 1.3.2 · 2026-12-08
 
 Héroe nuevo con el camaleón de Yoandy, uno para cada tema, y entero en cualquier pantalla.

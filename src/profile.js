@@ -57,7 +57,7 @@ function badgesHtml() {
 function pfCardHtml() {
   const p = S.profile, t = totals(), line = profileLine(p), done = [...SESSIONS, ...AUDITS].filter(x => sStat(x).st === "done").length;
   return `<div class="pf-hero">${avatarHtml(p, "xl")}<div class="pf-who"><p class="pf-name">${p.name ? esc(p.name) : `<span class="faint">${tx("Sin nombre todavía", "No name yet")}</span>`}</p><p class="muted small">${line ? esc(line) : tx("Elige tu tipo de perfil y tu rol", "Pick your profile type and role")}</p><span class="pf-rank">${ic("trophy", "sm")}${esc(T(t.lvl.name))}</span></div></div>
-    <dl class="pf-stats"><div><dt>XP</dt><dd class="num">${t.xp}<small> / ${t.xpMax}</small></dd></div><div><dt>Flags</dt><dd class="num">${t.flags}<small> / ${t.flagsMax}</small></dd></div><div><dt>${tx("Insignias", "Badges")}</dt><dd class="num">${done}<small> / ${SESSIONS.length + AUDITS.length}</small></dd></div><div><dt>${tx("Días con actividad", "Active days")}</dt><dd class="num">${t.days}</dd></div></dl>`;
+    <dl class="pf-stats"><div><dt>XP</dt><dd class="num">${t.xp}<small> / ${t.xpMax}</small></dd></div><div><dt>Flags</dt><dd class="num">${t.flags}<small> / ${t.flagsMax}</small></dd></div><div><dt>${tx("Ejercicios", "Exercises")}</dt><dd class="num">${drillTotal()}<small> / ${DRILL_ALL.length}</small></dd></div><div><dt>${tx("Insignias", "Badges")}</dt><dd class="num">${done}<small> / ${SESSIONS.length + AUDITS.length}</small></dd></div><div><dt>${tx("Días con actividad", "Active days")}</dt><dd class="num">${t.days}</dd></div></dl>`;
 }
 function refreshProfileCard() { const c = $("[data-pf-card]"); if (c) c.innerHTML = pfCardHtml(); }
 
